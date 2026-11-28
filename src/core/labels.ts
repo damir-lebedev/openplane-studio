@@ -83,6 +83,7 @@ export const RECEIVERS: { id: string; title: string; desc: string }[] = [
   { id: "IBUS", title: "iBUS", desc: N_("FlySky: приёмники FS-iA6B, FS-iA10B (пульты FS-i6, FS-i6X)") },
   { id: "SBUS", title: "SBUS", desc: N_("FrSky, Futaba, RadioMaster, Jumper и другие — выход SBUS приёмника") },
   { id: "CRSF", title: "CRSF / ExpressLRS", desc: N_("ExpressLRS, TBS Crossfire и Tracer") },
+  { id: "GHST", title: "GHST / Ghost", desc: N_("ImmersionRC Ghost: приёмники Atto, Zepto, Hybrid") },
 ];
 
 export function receiverTitle(id: string): string {
@@ -93,6 +94,7 @@ export function receiverTitle(id: string): string {
 export function receiverWiring(id: string, rx: string, tx: string): string {
   if (id === "SBUS") return t("Провод с выхода SBUS приёмника — на {rx}, питание 5 В. Инвертор не нужен: сигнал переворачивает сам UART платы.", { rx });
   if (id === "CRSF") return t("TX приёмника — на {rx}, RX приёмника — на {tx}, питание 5 В. Скорость 420000 — как у ExpressLRS по умолчанию.", { rx, tx });
+  if (id === "GHST") return t("Сигнальный провод Ghost — на {rx}, питание 5 В. Стики идут; телеметрия в пульт по этому проводу — позже (нужен полудуплекс UART).", { rx });
   return t("Провод с разъёма iBUS приёмника (у FS-iA6B — «iBUS servo») — на {rx}, питание 5 В.", { rx });
 }
 
@@ -100,5 +102,6 @@ export function receiverWiring(id: string, rx: string, tx: string): string {
 export function receiverSilentHint(id: string): string {
   if (id === "SBUS") return t("Кадров от приёмника нет — проверьте провод SBUS и питание; в настройках приёмника выход должен быть SBUS, а не PPM.");
   if (id === "CRSF") return t("Кадров от приёмника нет — проверьте, что TX приёмника идёт на RX платы, и питание; ExpressLRS: приёмник привязан к передатчику (одна binding phrase и версия).");
+  if (id === "GHST") return t("Кадров от приёмника нет — проверьте сигнальный провод Ghost (на RX платы) и питание; приёмник привязан к модулю (светодиод горит ровно).");
   return t("Кадров от приёмника нет — проверьте провод iBUS и питание приёмника.");
 }

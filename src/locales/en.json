@@ -3027,5 +3027,8 @@
   "В пещере горного короля": "In the Hall of the Mountain King",
   "К Элизе": "Für Elise",
   "Гамма (проверка)": "Scale (test)",
-  "Свой трек": "Custom track"
+  "Свой трек": "Custom track",
+  "ImmersionRC Ghost: приёмники Atto, Zepto, Hybrid": "ImmersionRC Ghost: Atto, Zepto, Hybrid receivers",
+  "Кадров от приёмника нет — проверьте сигнальный провод Ghost (на RX платы) и питание; приёмник привязан к модулю (светодиод горит ровно).": "No frames from the receiver — check the Ghost signal wire (to the board's RX) and power; the receiver must be bound to the module (LED solid).",
+  "Сигнальный провод Ghost — на {rx}, питание 5 В. Стики идут; телеметрия в пульт по этому проводу — позже (нужен полудуплекс UART).": "Ghost signal wire to {rx}, 5 V power. Sticks work; telemetry to the radio over this wire comes later (needs half-duplex UART)."
 }
