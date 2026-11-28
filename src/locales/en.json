@@ -3030,5 +3030,14 @@
   "Свой трек": "Custom track",
   "ImmersionRC Ghost: приёмники Atto, Zepto, Hybrid": "ImmersionRC Ghost: Atto, Zepto, Hybrid receivers",
   "Кадров от приёмника нет — проверьте сигнальный провод Ghost (на RX платы) и питание; приёмник привязан к модулю (светодиод горит ровно).": "No frames from the receiver — check the Ghost signal wire (to the board's RX) and power; the receiver must be bound to the module (LED solid).",
-  "Сигнальный провод Ghost — на {rx}, питание 5 В. Стики идут; телеметрия в пульт по этому проводу — позже (нужен полудуплекс UART).": "Ghost signal wire to {rx}, 5 V power. Sticks work; telemetry to the radio over this wire comes later (needs half-duplex UART)."
+  "Сигнальный провод Ghost — на {rx}, питание 5 В. Стики идут; телеметрия в пульт по этому проводу — позже (нужен полудуплекс UART).": "Ghost signal wire to {rx}, 5 V power. Sticks work; telemetry to the radio over this wire comes later (needs half-duplex UART).",
+  "FrSky F.Port: R-XSR, RXSR, Archer — стики и телеметрия одним проводом": "FrSky F.Port: R-XSR, RXSR, Archer — sticks and telemetry on one wire",
+  "Спутник Spektrum DSMX / DSM2 2048 (11 мс)": "Spektrum DSMX / DSM2 2048 satellite (11 ms)",
+  "Старый спутник Spektrum DSM2 1024 (22 мс)": "Older Spektrum DSM2 1024 satellite (22 ms)",
+  "Провод F.Port приёмника — на {rx}, питание 5 В. Сигнал инвертированный, его переворачивает сам UART платы; телеметрия в пульт по F.Port — позже.": "Receiver F.Port wire to {rx}, 5 V power. The signal is inverted; the board's UART flips it itself. Telemetry to the radio over F.Port comes later.",
+  "Данные спутника — на {rx}, питание только 3.3 В (от 5 В спутник сгорит). Привязка — через основной приёмник Spektrum. Порядок каналов Spektrum — TAER: прошивка переставит сама.": "Satellite data to {rx}, power 3.3 V only (5 V burns the satellite). Bind it through a main Spektrum receiver. Spektrum channel order is TAER: the firmware reorders it itself.",
+  "Кадров от приёмника нет — проверьте провод F.Port и питание; в приёмнике должна стоять прошивка FPort (не SBUS/SmartPort), а инвертированный выход — на RX платы.": "No frames from the receiver — check the F.Port wire and power; the receiver must run FPort firmware (not SBUS/SmartPort), with the inverted output on the board's RX.",
+  "Кадров от спутника нет — проверьте провод данных и питание 3.3 В; DSMX — SPEK2048, старый DSM2 22 мс — SPEK1024; спутник привязан (светодиод горит ровно).": "No frames from the satellite — check the data wire and 3.3 V power; DSMX is SPEK2048, old 22 ms DSM2 is SPEK1024; the satellite is bound (LED solid).",
+  "Приёмник Spektrum: газ идёт первым каналом — нужен порядок TAER.": "Spektrum receiver: throttle comes first — channel order must be TAER.",
+  "Поставить TAER1234": "Set TAER1234"
 }

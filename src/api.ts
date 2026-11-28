@@ -99,7 +99,7 @@ export interface Identity {
   commit: string;
   config: string;
   plane: string;
-  /** протокол приёмника в прошивке: "iBUS", "SBUS", "CRSF", "GHST" (прошивки до 19.10 — нет) */
+  /** протокол приёмника в прошивке: "iBUS", "SBUS", "CRSF", "GHST", "FPort", "SPEK1024", "SPEK2048" (прошивки до 19.10 — нет) */
   rx?: string;
   armed: boolean;
   /** "copter" — прошивка коптера (у самолёта поля нет) */

@@ -65,6 +65,8 @@ function ReceiverBody() {
   const map = board.rc?.map ?? "AETR1234";
   const mapOptions = MAPS.map((m) => ({ value: m, label: m.slice(0, 4) }));
   if (!MAPS.includes(map)) mapOptions.push({ value: "custom", label: map });
+  // спутник Spektrum шлёт газ первым (TAER) — как в BF, порядок ставится картой
+  const spektrum = String(board.params["serialrx_provider"]?.value ?? "").startsWith("SPEK");
 
   return (
     <div className="copter-grid">
@@ -77,6 +79,14 @@ function ReceiverBody() {
         <h3>{t("Порядок каналов")}</h3>
         <p className="sub">{t("ExpressLRS и FrSky — AETR, Spektrum и старые FlySky — TAER.")}</p>
         <Seg value={MAPS.includes(map) ? map : "custom"} options={mapOptions} onChange={(m) => !armed && m !== "custom" && void cmd(`map ${m}`)} />
+        {spektrum && map !== "TAER1234" && (
+          <p className="hint warn-text">
+            {t("Приёмник Spektrum: газ идёт первым каналом — нужен порядок TAER.")}{" "}
+            <button className="link" disabled={armed} onClick={() => void cmd("map TAER1234")}>
+              {t("Поставить TAER1234")}
+            </button>
+          </p>
+        )}
         <StickRange />
       </div>
 

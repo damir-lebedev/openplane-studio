@@ -918,6 +918,16 @@ describe("вкладки коптера", () => {
     expect(sent).toContain("map TAER1234");
   });
 
+  it("приёмник: Spektrum с порядком AETR — подсказка и кнопка TAER1234", () => {
+    render(<CopterView />);
+    tab("Приёмник");
+    expect(screen.queryByText(/нужен порядок TAER/)).toBeNull();
+    act(() => useApp.setState((st) => ({ copterBoard: { ...st.copterBoard, params: { ...st.copterBoard.params, serialrx_provider: { ...st.copterBoard.params.serialrx_provider, value: "SPEK2048" } } } })));
+    expect(screen.getByText(/нужен порядок TAER/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Поставить TAER1234" }));
+    expect(sent).toContain("map TAER1234");
+  });
+
   it("приёмник: связь LQ и RSSI полосами, ниже порога — жёлтая", () => {
     useApp.setState({ clive: live({ lq: 60, rssi: 50, rssisrc: "protocol", dbm: -65 }) });
     render(<CopterView />);
