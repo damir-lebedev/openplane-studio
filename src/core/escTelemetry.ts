@@ -2,6 +2,7 @@
 // "esc":[[°C, В, А, статус], …] по моторам, null — значение не приходило.
 // Статус (кадр 0xE Bluejay/AM32): 0x80 тревога, 0x40 предупреждение,
 // 0x20 ошибка, младшие 4 бита — наибольший «стресс» 0–15.
+// 092: по проводу TLM (serial_esc_uart, "escsrc":"uart") — [°C, В, А, null, мА·ч].
 
 export type EscLiveRow = (number | null)[];
 
@@ -10,6 +11,8 @@ export interface EscRow {
   tempC: number | null;
   volts: number | null;
   amps: number | null;
+  /** израсходовано регулятором, мА·ч (только по проводу TLM) */
+  mah: number | null;
   /** 0–15, наибольший стресс регулятора; null — статус не приходил */
   stress: number | null;
   alert: boolean;
@@ -41,6 +44,7 @@ export function escRows(esc: EscLiveRow[] | undefined): EscRow[] {
       tempC,
       volts: v,
       amps: num(r?.[2]),
+      mah: num(r?.[4]),
       stress: status === null ? null : status & 0x0f,
       alert: status !== null && (status & 0x80) !== 0,
       warning: status !== null && (status & 0x40) !== 0,

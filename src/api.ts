@@ -253,8 +253,11 @@ export interface CopterLive {
   ovl?: "ESC" | "BATT" | "LIMIT" | "";
   /** наибольший ток на мотор за полёт, А */
   mma?: number;
-  /** EDT регуляторов (dshot_edt): [°C, В, А, статус] по моторам, null — не приходило */
+  /** EDT регуляторов (dshot_edt): [°C, В, А, статус] по моторам, null — не приходило;
+   * по проводу TLM (092) — [°C, В, А, null, мА·ч] */
   esc?: (number | null)[][];
+  /** "uart" — строки esc пришли по проводу телеметрии регуляторов (serial_esc_uart) */
+  escsrc?: string;
   vtx?: { on: boolean; mhz: number; mw: number; pit: boolean; cap: number };
   /**
    * Куда рисуется OSD: чип на плате и/или очки по MSP DisplayPort; экран c × r

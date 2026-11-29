@@ -316,6 +316,8 @@ export function EscCard() {
   const total = escTotalAmps(rows);
   if (!edt && !rows.length) return null;   // старая прошивка
   const cell = (v: number | null, unit: string, digits = 0) => (v === null ? "—" : `${v.toFixed(digits)} ${unit}`);
+  const wire = live?.escsrc === "uart";   // 092: по проводу TLM — ток точнее, есть мА·ч
+  const withMah = rows.some((r) => r.mah !== null);
   return (
     <div className="card">
       <h3>{t("Регуляторы")}</h3>
@@ -327,6 +329,7 @@ export function EscCard() {
               <th>{t("Температура")}</th>
               <th>{t("Напряжение")}</th>
               <th>{t("Ток")}</th>
+              {withMah && <th>{t("Расход")}</th>}
               <th>{t("Состояние")}</th>
             </tr>
           </thead>
@@ -349,7 +352,8 @@ export function EscCard() {
                   <td className="mono">M{r.motor + 1}</td>
                   <td className="mono">{cell(r.tempC, "°C")}</td>
                   <td className="mono">{cell(r.volts, t("В"), 2)}</td>
-                  <td className="mono">{cell(r.amps, t("А"))}</td>
+                  <td className="mono">{cell(r.amps, t("А"), wire ? 1 : 0)}</td>
+                  {withMah && <td className="mono">{cell(r.mah, t("мА·ч"))}</td>}
                   <td>{state}</td>
                 </tr>
               );
@@ -365,6 +369,7 @@ export function EscCard() {
               : t("EDT включён, но регуляторы его не шлют: подключите батарею (команду плата повторит сама) или обновите прошивку регуляторов.")}
         </p>
       )}
+      {wire && <p className="hint">{t("По проводу телеметрии регуляторов (serial_esc_uart); мотор, который по нему молчит, — по EDT.")}</p>}
       {total !== null && <p className="hint">{t("Всего {a} А по регуляторам — защите по току хватает и без датчика тока на плате.", { a: total.toFixed(0) })}</p>}
       <p className="hint">{t("Горячий — от {c} °C: Bluejay и BLHeli_32 сами режут газ около 140 °C.", { c: ESC_HOT_C })}</p>
       {edt && <ParamRow p={edt} title={t("Расширенная телеметрия (dshot_edt)")} />}

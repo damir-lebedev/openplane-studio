@@ -575,6 +575,16 @@ describe("вкладки коптера", () => {
     expect(screen.getByText("просадка: проверьте пайку питания")).toBeTruthy();   // M3 на 0.8 В ниже
     expect(screen.getByText("нагрузка 3 из 15")).toBeTruthy();
     expect(screen.queryByText(/Всего .* А по регуляторам/)).toBeNull();   // у M4 нет тока
+    expect(screen.queryByText("Расход")).toBeNull();
+    cleanup();
+    // 092: по проводу TLM — мА·ч и ток с десятыми
+    act(() => useApp.setState({ clive: live({ escsrc: "uart", esc: [[38, 16.8, 10.25, null, 120], [39, 16.79, 11.5, null, 131]] }) }));
+    render(<CopterView />);
+    tab("Моторы");
+    expect(screen.getByText("Расход")).toBeTruthy();
+    expect(screen.getByText("120 мА·ч")).toBeTruthy();
+    expect(screen.getByText("11.5 А")).toBeTruthy();
+    expect(screen.getByText(/По проводу телеметрии регуляторов/)).toBeTruthy();
   });
 
   it("моторы: dynamic idle (041) — график сброса газа, подсказки и живое состояние", () => {
@@ -1520,7 +1530,7 @@ describe("порты (P63)", () => {
   });
   afterEach(cleanup);
 
-  function withPorts(uarts?: [number, number, number][]) {
+  function withPorts(uarts?: [number, number, number][], extra: ReturnType<typeof param>[] = []) {
     const port = (name: string, def: number) => param(name, { group: "ports", scope: "master", min: 0, max: 8, default: def, value: def, from: "table", profiles: undefined });
     act(() =>
       useApp.setState((st) => {
@@ -1531,6 +1541,7 @@ describe("порты (P63)", () => {
           port("serial_msp_uart", 4),
           port("serial_esc_uart", 5),
           port("serial_vtx_uart", 0),
+          ...extra,
         ]);
         return { copterBoard: { ...b, header: { ...b.header!, uarts } } };
       }),
@@ -1554,6 +1565,17 @@ describe("порты (P63)", () => {
     expect(screen.getByText(/serial 1 64 115200 57600 0 115200/)).toBeTruthy();
     fireEvent.change(selects[2], { target: { value: "gps" } });
     await waitFor(() => expect(sent).toEqual(["set serial_msp_uart 0", "set serial_gps_uart 4"]));
+  });
+
+  it("телеметрия ESC (092): настройки провода — когда роль назначена", () => {
+    const half = param("esc_sensor_halfduplex", { group: "ports", scope: "master", type: "enum", options: ["OFF", "ON"], default: "OFF", value: "OFF", from: "table", text: "halfduplex" });
+    const offset = param("esc_sensor_current_offset", { group: "ports", scope: "master", min: 0, max: 16000, default: 0, value: 0, from: "table", text: "offset" });
+    withPorts([[5, 1, 0]], [half, offset]);
+    render(<CopterView />);
+    tab("Порты");
+    expect(screen.getByRole("heading", { name: "Телеметрия ESC" })).toBeTruthy();
+    expect(screen.getByText(/current_meter = ESC/)).toBeTruthy();
+    expect(screen.getAllByText(/esc_sensor_current_offset|offset/).length).toBeGreaterThan(0);
   });
 
   it("старая прошивка без списка UART — просит обновить", () => {

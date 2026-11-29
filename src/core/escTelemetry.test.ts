@@ -26,4 +26,12 @@ describe("EDT регуляторов (091)", () => {
     expect(escRows(undefined)).toEqual([]);
     expect(escTotalAmps([])).toBeNull();
   });
+
+  it("по проводу TLM (092): мА·ч пятым числом, статуса нет", () => {
+    const rows = escRows([[38, 16.8, 10.25, null, 120], [39, 16.79, 11.5, null, 131]]);
+    expect(rows[0]).toMatchObject({ tempC: 38, amps: 10.25, mah: 120, stress: null, alert: false });
+    expect(rows[1].mah).toBe(131);
+    expect(escTotalAmps(rows)).toBeCloseTo(21.75);
+    expect(escRows([[40, 16.8, 5, 0]])[0].mah).toBeNull();   // EDT — без мА·ч
+  });
 });

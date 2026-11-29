@@ -54,6 +54,7 @@ function PortsBody() {
     });
   const unassigned = roles.filter((r) => map[r] === 0);
   const tlmParams = map.tlm ? ["tlm_protocol", "tlm_inverted"].map((n) => board.params[n]).filter(Boolean) : [];
+  const escParams = map.esc ? ["esc_sensor_halfduplex", "esc_sensor_current_offset"].map((n) => board.params[n]).filter(Boolean) : [];
 
   return (
     <div className="copter-grid">
@@ -116,6 +117,13 @@ function PortsBody() {
           title={t("Телеметрия в пульт")}
           sub={t("Пульт сам найдёт датчики (EdgeTX: «Телеметрия → Найти датчики»): напряжение, ток, остаток, режим, высота, курс, GPS. SmartPort на F405 — только с неинвертированной площадки приёмника (tlm_inverted = ON).")}
           params={tlmParams}
+        />
+      )}
+      {escParams.length > 0 && (
+        <ParamList
+          title={t("Телеметрия ESC")}
+          sub={t("Регуляторы по очереди шлют температуру, напряжение, ток и мА·ч — смотрите «Моторы → Регуляторы». Ток батареи по ним — current_meter = ESC, напряжение — battery_meter = ESC.")}
+          params={escParams}
         />
       )}
       <div className="card wide">

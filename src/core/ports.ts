@@ -25,7 +25,7 @@ export const ROLE_INFO: Record<PortRole, PortRoleInfo> = {
   rx: { param: "serial_rx_uart", title: N_("Приёмник"), hint: N_("CRSF, SBUS или iBUS: провод TX приёмника — на RX порта"), needRx: true, needTx: false, bit: 64 },
   gps: { param: "serial_gps_uart", title: N_("GPS"), hint: N_("TX модуля — на RX порта, RX модуля — на TX"), needRx: true, needTx: false, bit: 2 },
   msp: { param: "serial_msp_uart", title: N_("MSP: цифровые очки"), hint: N_("DJI, Walksnail, HDZero: OSD и ответы на их опрос, оба провода"), needRx: true, needTx: true, bit: 1 },
-  esc: { param: "serial_esc_uart", title: N_("Телеметрия ESC"), hint: N_("провод TLM регуляторов: порт занят, данные прошивка пока не читает"), needRx: true, needTx: false, bit: 1024 },
+  esc: { param: "serial_esc_uart", title: N_("Телеметрия ESC"), hint: N_("провод TLM регуляторов — на RX порта (нужен DShot): температура, ток и мА·ч по моторам"), needRx: true, needTx: false, bit: 1024 },
   vtx: { param: "serial_vtx_uart", title: N_("SmartAudio / Tramp"), hint: N_("провод управления видеопередатчиком — на TX порта"), needRx: false, needTx: true, bit: 2048 },
   tlm: { param: "serial_tlm_uart", title: N_("Телеметрия в пульт"), hint: N_("SmartPort (FrSky S.Port) или iBUS (вход SENS FlySky): один провод — на TX порта"), needRx: false, needTx: true, bit: 32 },
 };
