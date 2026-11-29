@@ -3125,5 +3125,8 @@
   "тревога ({c} В) должна быть ниже предупреждения ({w} В)": "the alarm ({c} V) must be below the warning ({w} V)",
   "тревога ниже 3,0 В на банку — LiPo уже портится": "alarm below 3.0 V per cell — the LiPo is already being damaged",
   "частый писк и действие ниже": "fast beeping and the action below",
-  "в норме": "normal"
+  "в норме": "normal",
+  "SmartPort (FrSky S.Port) или iBUS (вход SENS FlySky): один провод — на TX порта": "SmartPort (FrSky S.Port) or iBUS (FlySky SENS input): one wire to the port's TX",
+  "Пульт сам найдёт датчики (EdgeTX: «Телеметрия → Найти датчики»): напряжение, ток, остаток, режим, высота, курс, GPS. SmartPort на F405 — только с неинвертированной площадки приёмника (tlm_inverted = ON).": "The radio finds the sensors itself (EdgeTX: “Telemetry → Discover sensors”): voltage, current, remaining, mode, altitude, heading, GPS. On F405, SmartPort works only from the receiver's uninverted pad (tlm_inverted = ON).",
+  "Те же строки понимает CLI: «serial» из diff Betaflight этой платы можно вставить как есть. Номер 0 — UART1; 64 — приёмник, 2 — GPS, 1 — MSP, 1024 — телеметрия ESC, 2048 — SmartAudio, 8192 — Tramp, 32 — SmartPort, 4096 — iBUS.": "The CLI understands the same lines: “serial” from this board's Betaflight diff can be pasted as is. Number 0 is UART1; 64 — receiver, 2 — GPS, 1 — MSP, 1024 — ESC telemetry, 2048 — SmartAudio, 8192 — Tramp, 32 — SmartPort, 4096 — iBUS."
 }

@@ -8,7 +8,7 @@
 import { N_ } from "../i18n";
 import type { CopterBoard } from "./copterParams";
 
-export const PORT_ROLES = ["rx", "gps", "msp", "esc", "vtx"] as const;
+export const PORT_ROLES = ["rx", "gps", "msp", "esc", "vtx", "tlm"] as const;
 export type PortRole = (typeof PORT_ROLES)[number];
 
 export interface PortRoleInfo {
@@ -27,9 +27,16 @@ export const ROLE_INFO: Record<PortRole, PortRoleInfo> = {
   msp: { param: "serial_msp_uart", title: N_("MSP: цифровые очки"), hint: N_("DJI, Walksnail, HDZero: OSD и ответы на их опрос, оба провода"), needRx: true, needTx: true, bit: 1 },
   esc: { param: "serial_esc_uart", title: N_("Телеметрия ESC"), hint: N_("провод TLM регуляторов: порт занят, данные прошивка пока не читает"), needRx: true, needTx: false, bit: 1024 },
   vtx: { param: "serial_vtx_uart", title: N_("SmartAudio / Tramp"), hint: N_("провод управления видеопередатчиком — на TX порта"), needRx: false, needTx: true, bit: 2048 },
+  tlm: { param: "serial_tlm_uart", title: N_("Телеметрия в пульт"), hint: N_("SmartPort (FrSky S.Port) или iBUS (вход SENS FlySky): один провод — на TX порта"), needRx: false, needTx: true, bit: 32 },
 };
 
 const TRAMP_BIT = 8192;
+const IBUS_BIT = 4096;
+
+/** Роли, которые знает прошивка на плате (у старой нет serial_tlm_uart). */
+export function boardRoles(b: CopterBoard): PortRole[] {
+  return PORT_ROLES.filter((r) => ROLE_INFO[r].param in b.params);
+}
 
 export interface BoardUart {
   n: number;
@@ -75,13 +82,17 @@ export function assignCommands(map: Record<PortRole, number>, n: number, role: P
   return out;
 }
 
-/** Строки `serial` как в CLI Betaflight (id 0 = UART1); vtx_protocol TRAMP — бит Tramp. */
+/** Строки `serial` как в CLI Betaflight (id 0 = UART1); vtx_protocol TRAMP — бит Tramp, tlm_protocol IBUS — бит iBUS. */
 export function serialLines(b: CopterBoard): string[] {
   const map = portMap(b);
   const tramp = String(b.params.vtx_protocol?.value ?? "") === "TRAMP";
+  const ibus = String(b.params.tlm_protocol?.value ?? "") === "IBUS";
   return boardUarts(b).map((u) => {
     let mask = 0;
-    for (const r of PORT_ROLES) if (map[r] === u.n) mask |= r === "vtx" && tramp ? TRAMP_BIT : ROLE_INFO[r].bit;
+    for (const r of PORT_ROLES) {
+      if (map[r] !== u.n) continue;
+      mask |= r === "vtx" && tramp ? TRAMP_BIT : r === "tlm" && ibus ? IBUS_BIT : ROLE_INFO[r].bit;
+    }
     return `serial ${u.n - 1} ${mask} 115200 57600 0 115200`;
   });
 }
@@ -90,5 +101,5 @@ export function serialLines(b: CopterBoard): string[] {
 export function movedRoles(b: CopterBoard): PortRole[] {
   const now = portMap(b);
   const def = portMap(b, "default");
-  return PORT_ROLES.filter((r) => now[r] !== def[r]);
+  return boardRoles(b).filter((r) => now[r] !== def[r]);
 }

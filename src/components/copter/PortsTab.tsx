@@ -1,5 +1,6 @@
 // «Порты» (P63): что на каком UART полётника — приёмник, GPS, MSP для
-// цифровых очков, телеметрия регуляторов, провод SmartAudio/Tramp. Каждый
+// цифровых очков, телеметрия регуляторов, провод SmartAudio/Tramp,
+// телеметрия в пульт SmartPort/iBUS (119). Каждый
 // UART — карточка с ножками RX/TX и выбором роли; переназначение — без
 // пересборки (настройки serial_*_uart), действует после «Сохранить» и
 // перезагрузки. Внизу — те же строки `serial`, что в CLI Betaflight.
@@ -7,10 +8,10 @@
 import { Copy } from "lucide-react";
 import { useState } from "react";
 
-import { assignCommands, boardUarts, BoardUart, movedRoles, PORT_ROLES, portMap, PortRole, ROLE_INFO, roleOn, roleProblem, serialLines } from "../../core/ports";
+import { assignCommands, boardRoles, boardUarts, BoardUart, movedRoles, portMap, PortRole, ROLE_INFO, roleOn, roleProblem, serialLines } from "../../core/ports";
 import { t } from "../../i18n";
 import { useApp } from "../../store";
-import { NeedBoard, useCopterBoard, useCopterLink } from "./common";
+import { NeedBoard, ParamList, useCopterBoard, useCopterLink } from "./common";
 
 export function PortsTab() {
   return (
@@ -28,7 +29,8 @@ function PortsBody() {
   const uarts = boardUarts(board);
   const map = portMap(board);
   const moved = movedRoles(board);
-  const errors = PORT_ROLES.map((r) => board.errors[ROLE_INFO[r].param]).filter(Boolean);
+  const roles = boardRoles(board);
+  const errors = roles.map((r) => board.errors[ROLE_INFO[r].param]).filter(Boolean);
 
   if (uarts.length === 0) {
     return (
@@ -50,7 +52,8 @@ function PortsBody() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     });
-  const unassigned = PORT_ROLES.filter((r) => map[r] === 0);
+  const unassigned = roles.filter((r) => map[r] === 0);
+  const tlmParams = map.tlm ? ["tlm_protocol", "tlm_inverted"].map((n) => board.params[n]).filter(Boolean) : [];
 
   return (
     <div className="copter-grid">
@@ -82,7 +85,7 @@ function PortsBody() {
                 </div>
                 <select className="select" disabled={armed} value={role ?? ""} onChange={(e) => void assign(u, (e.target.value || null) as PortRole | null)}>
                   <option value="">{t("— свободен —")}</option>
-                  {PORT_ROLES.map((r) => {
+                  {roles.map((r) => {
                     const why = roleProblem(u, r);
                     return (
                       <option key={r} value={r} disabled={!!why}>
@@ -108,9 +111,16 @@ function PortsBody() {
           </p>
         )}
       </div>
+      {tlmParams.length > 0 && (
+        <ParamList
+          title={t("Телеметрия в пульт")}
+          sub={t("Пульт сам найдёт датчики (EdgeTX: «Телеметрия → Найти датчики»): напряжение, ток, остаток, режим, высота, курс, GPS. SmartPort на F405 — только с неинвертированной площадки приёмника (tlm_inverted = ON).")}
+          params={tlmParams}
+        />
+      )}
       <div className="card wide">
         <h3>{t("Как в Betaflight")}</h3>
-        <p className="sub">{t("Те же строки понимает CLI: «serial» из diff Betaflight этой платы можно вставить как есть. Номер 0 — UART1; 64 — приёмник, 2 — GPS, 1 — MSP, 1024 — телеметрия ESC, 2048 — SmartAudio, 8192 — Tramp.")}</p>
+        <p className="sub">{t("Те же строки понимает CLI: «serial» из diff Betaflight этой платы можно вставить как есть. Номер 0 — UART1; 64 — приёмник, 2 — GPS, 1 — MSP, 1024 — телеметрия ESC, 2048 — SmartAudio, 8192 — Tramp, 32 — SmartPort, 4096 — iBUS.")}</p>
         <pre className="mono port-lines">{lines.join("\n")}</pre>
         <button className="btn ghost small" onClick={copy}>
           <Copy size={14} />
