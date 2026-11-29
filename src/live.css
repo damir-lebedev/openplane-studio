@@ -882,3 +882,76 @@ button.pill.active {
 .fw-line.bad {
   color: #ff8f88;
 }
+
+/* Низкая батарея (BatteryCheck): шкала 3,0–4,2 В на банку с порогами */
+.batt-low {
+  margin-top: 14px;
+  display: grid;
+  gap: 8px;
+}
+.batt-low .row {
+  gap: 10px;
+  align-items: center;
+}
+.batt-chip {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: rgba(76, 217, 100, 0.18);
+  color: #4cd964;
+}
+.batt-chip.warn {
+  background: rgba(255, 196, 0, 0.18);
+  color: #e0a100;
+}
+.batt-chip.crit {
+  background: rgba(255, 69, 58, 0.2);
+  color: #ff453a;
+}
+.batt-scale {
+  position: relative;
+  height: 14px;
+  margin: 18px 0 2px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #ff453a 0%, #e0a100 35%, #4cd964 70%, #4cd964 100%);
+  opacity: 0.85;
+}
+.batt-mark {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text, #fff);
+}
+.batt-mark span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.batt-now {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #4cd964;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+}
+.batt-now.warn {
+  border-color: #e0a100;
+}
+.batt-now.crit {
+  border-color: #ff453a;
+}
+.batt-scale-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted, #888);
+}

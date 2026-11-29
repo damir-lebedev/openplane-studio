@@ -83,3 +83,59 @@ export function lipoCells(volts: number): number | null {
   }
   return null;
 }
+
+// --- Низкая батарея (P72): пороги BATT_WARN_CELL_V / BATT_CRIT_CELL_V ---
+
+export type BattAlarm = "OK" | "WARN" | "CRIT";
+export type CritAction = "NONE" | "RTH" | "LAND";
+
+export interface BatteryAlarms {
+  /** 0 — плата сама считает банки при подключении */
+  cells: number;
+  warn: number;
+  crit: number;
+  action: CritAction;
+}
+
+export function batteryAlarms(manifest: Manifest, project: PlaneProject): BatteryAlarms {
+  const num = (name: string, def: number) => {
+    const v = Number(effectiveParam(manifest, project, name));
+    return Number.isFinite(v) ? v : def;
+  };
+  const act = String(effectiveParam(manifest, project, "BATT_CRIT_ACTION") ?? "RTH").split("::").pop();
+  return {
+    cells: num("BATT_CELLS", 0),
+    warn: num("BATT_WARN_CELL_V", 3.5),
+    crit: num("BATT_CRIT_CELL_V", 3.3),
+    action: act === "NONE" || act === "LAND" ? act : "RTH",
+  };
+}
+
+/** Банки так же, как плата (BatteryMonitor::detectCells): ceil(V / 4,35). */
+export function boardCells(volts: number, setting = 0): number {
+  if (setting > 0) return setting;
+  if (!(volts >= 2)) return 0;
+  return Math.min(12, Math.max(1, Math.ceil(volts / 4.35 - 1e-9)));
+}
+
+/** Куда попадает напряжение банки по порогам (без выдержки 5 с — она на плате). */
+export function alarmLevel(cellV: number, a: BatteryAlarms): BattAlarm {
+  if (a.crit > 0 && cellV < a.crit) return "CRIT";
+  if (a.warn > 0 && cellV < a.warn) return "WARN";
+  return "OK";
+}
+
+/** Что не так с порогами; всё хорошо — null. */
+export function alarmsProblem(a: BatteryAlarms): string | null {
+  if (a.warn <= 0 && a.crit <= 0) return t("оба порога выключены — плата не предупредит о пустой батарее");
+  if (a.warn > 0 && a.crit > 0 && a.crit >= a.warn) {
+    return t("тревога ({c} В) должна быть ниже предупреждения ({w} В)", { c: a.crit.toFixed(2), w: a.warn.toFixed(2) });
+  }
+  if (a.crit > 0 && a.crit < 3.0) return t("тревога ниже 3,0 В на банку — LiPo уже портится");
+  return null;
+}
+
+/** Место напряжения на шкале 3,0–4,2 В на банку, 0..1. */
+export function cellScale(cellV: number): number {
+  return Math.min(1, Math.max(0, (cellV - 3.0) / 1.2));
+}

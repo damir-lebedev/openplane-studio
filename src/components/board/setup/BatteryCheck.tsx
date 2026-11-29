@@ -9,10 +9,26 @@ import { useState } from "react";
 
 import { api } from "../../../api";
 import { setParamValue } from "../../../core/params";
-import { batteryCal, fitAmpsOffset, fitAmpsPerVolt, fitVoltTrim, FitResult, lipoCells, projectAmps, projectVolts } from "../../../core/planeBattery";
+import {
+  alarmLevel,
+  alarmsProblem,
+  batteryAlarms,
+  batteryCal,
+  BattAlarm,
+  boardCells,
+  cellScale,
+  fitAmpsOffset,
+  fitAmpsPerVolt,
+  fitVoltTrim,
+  FitResult,
+  lipoCells,
+  projectAmps,
+  projectVolts,
+} from "../../../core/planeBattery";
 import { t } from "../../../i18n";
 import { useApp } from "../../../store";
 import { useLive } from "../../live/LiveWidgets";
+import { ParamField } from "../ParamField";
 import { usePassed, when } from "./common";
 
 export function BatteryCheck() {
@@ -104,6 +120,8 @@ export function BatteryCheck() {
         </div>
       )}
 
+      <LowBattery volts={present ? volts : null} boardCells={live?.cells} boardAlarm={live?.bst} />
+
       <div className="row" style={{ marginTop: 10 }}>
         <button
           className="btn"
@@ -126,5 +144,55 @@ export function BatteryCheck() {
         {record && <span className="hint">{t("пройдена {when}", { when: when(record.at) })}</span>}
       </div>
     </>
+  );
+}
+
+const alarmText = (a: BattAlarm) => (a === "CRIT" ? t("тревога") : a === "WARN" ? t("предупреждение") : t("в норме"));
+
+// Пороги низкой батареи (BATT_*) и шкала: где сейчас банка относительно них.
+// Плата добавляет выдержку 5 с и держит тревогу до отключения батареи.
+function LowBattery({ volts, boardCells: liveCells, boardAlarm }: { volts: number | null; boardCells?: number; boardAlarm?: BattAlarm }) {
+  const manifest = useApp((s) => s.manifest)!;
+  const plane = useApp((s) => s.current())!;
+  const a = batteryAlarms(manifest, plane);
+  const problem = alarmsProblem(a);
+  const cells = volts === null ? 0 : liveCells || boardCells(volts, a.cells);
+  const cellV = cells > 0 && volts !== null ? volts / cells : null;
+  const level = cellV === null ? null : alarmLevel(cellV, a);
+  const mark = (v: number, cls: string, label: string) =>
+    v > 0 && (
+      <div className={`batt-mark ${cls}`} style={{ left: `${cellScale(v) * 100}%` }} title={label}>
+        <span>{v.toFixed(2)}</span>
+      </div>
+    );
+
+  return (
+    <div className="batt-low">
+      <div className="row">
+        <strong>{t("Низкая батарея")}</strong>
+        {boardAlarm && (
+          <span className={`batt-chip ${boardAlarm.toLowerCase()}`}>{t("плата: {s}", { s: alarmText(boardAlarm) })}</span>
+        )}
+      </div>
+      <div className="batt-scale">
+        <div className="batt-zone" />
+        {mark(a.crit, "crit", t("тревога"))}
+        {mark(a.warn, "warn", t("предупреждение"))}
+        {cellV !== null && <div className={`batt-now ${level?.toLowerCase()}`} style={{ left: `${cellScale(cellV) * 100}%` }} />}
+      </div>
+      <div className="batt-scale-legend mono">
+        <span>3.0</span>
+        <span>{cellV !== null ? t("{c} В на банку · {s}S", { c: cellV.toFixed(2), s: cells }) : t("В на банку")}</span>
+        <span>4.2</span>
+      </div>
+      <div className="batt-fit">
+        <ParamField name="BATT_WARN_CELL_V" label={t("Предупредить ниже, В на банку")} hint={t("двойной писк, OLED, MAVLink")} />
+        <ParamField name="BATT_CRIT_CELL_V" label={t("Тревога ниже, В на банку")} hint={t("частый писк и действие ниже")} />
+        <ParamField name="BATT_CRIT_ACTION" label={t("При тревоге в воздухе")} hint={t("RTH — домой (без GPS только пищит), LAND — посадка, NONE — только пищит")} />
+        <ParamField name="BATT_CELLS" label={t("Банок")} hint={t("0 — плата считает сама при подключении")} />
+      </div>
+      {problem && <p className="hint warn">{problem}</p>}
+      <p className="hint">{t("Ниже порога 5 с подряд — тревога; держится до отключения батареи. Новые пороги на плате — после «Прошить».")}</p>
+    </div>
   );
 }

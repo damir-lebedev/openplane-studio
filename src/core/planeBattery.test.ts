@@ -4,7 +4,12 @@ import manifestJson from "./__fixtures__/manifest.json";
 import { Manifest } from "./manifest";
 import { setParamValue } from "./params";
 import {
+  alarmLevel,
+  alarmsProblem,
+  batteryAlarms,
   batteryCal,
+  boardCells,
+  cellScale,
   fitAmpsOffset,
   fitAmpsPerVolt,
   fitVoltTrim,
@@ -52,5 +57,41 @@ describe("батарея самолёта", () => {
     expect(lipoCells(16.4)).toBe(4);
     expect(lipoCells(11.1)).toBe(3);
     expect(lipoCells(0.2)).toBeNull();
+  });
+});
+
+describe("низкая батарея самолёта", () => {
+  it("пороги из проекта: по умолчанию 3,5 / 3,3 В, RTH, банки сами", () => {
+    const p = importFromFirmware(manifest, "Тест", "stm32h743-devebox");
+    expect(batteryAlarms(manifest, p)).toEqual({ cells: 0, warn: 3.5, crit: 3.3, action: "RTH" });
+    setParamValue(manifest, p, "BATT_WARN_CELL_V", 3.6);
+    setParamValue(manifest, p, "BATT_CRIT_ACTION", "LAND");
+    setParamValue(manifest, p, "BATT_CELLS", 4);
+    expect(batteryAlarms(manifest, p)).toEqual({ cells: 4, warn: 3.6, crit: 3.3, action: "LAND" });
+  });
+
+  it("банки — как на плате, уровень и шкала", () => {
+    expect(boardCells(12.6)).toBe(3);
+    expect(boardCells(16.8)).toBe(4);
+    expect(boardCells(13.2)).toBe(4);
+    expect(boardCells(4.35)).toBe(1);
+    expect(boardCells(1)).toBe(0);
+    expect(boardCells(12.6, 4)).toBe(4);
+    const a = { cells: 0, warn: 3.5, crit: 3.3, action: "RTH" as const };
+    expect(alarmLevel(3.8, a)).toBe("OK");
+    expect(alarmLevel(3.45, a)).toBe("WARN");
+    expect(alarmLevel(3.2, a)).toBe("CRIT");
+    expect(alarmLevel(3.2, { ...a, crit: 0 })).toBe("WARN");
+    expect(cellScale(3.0)).toBe(0);
+    expect(cellScale(3.6)).toBeCloseTo(0.5, 5);
+    expect(cellScale(5)).toBe(1);
+  });
+
+  it("плохие пороги объясняются", () => {
+    const a = { cells: 0, warn: 3.5, crit: 3.3, action: "RTH" as const };
+    expect(alarmsProblem(a)).toBeNull();
+    expect(alarmsProblem({ ...a, crit: 3.6 })).toContain("ниже предупреждения");
+    expect(alarmsProblem({ ...a, warn: 0, crit: 0 })).toContain("выключены");
+    expect(alarmsProblem({ ...a, crit: 2.9 })).toContain("3,0");
   });
 });

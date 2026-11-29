@@ -188,6 +188,9 @@ export interface LiveFrame {
   ia?: number;
   mah?: number;
   isens?: boolean;
+  /** низкая батарея (P72): банок на плате (0 — не определено) и тревога OK/WARN/CRIT */
+  cells?: number;
+  bst?: "OK" | "WARN" | "CRIT";
   /** идёт проверка пищалки ("beep test") */
   beep?: boolean;
   hz: number;

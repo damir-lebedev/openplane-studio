@@ -3108,5 +3108,22 @@
   "плата питается от USB: на делителе {v} В": "the board runs on USB: {v} V on the divider",
   "поправка напряжения {v} — в проекте": "voltage correction {v} — saved to the project",
   "расхождение больше 20 % — это не поправка, а не тот делитель или плохой контакт: плата {b} В, мультиметр {m} В": "more than 20 % off — that is not a correction but a wrong divider or a bad contact: board {b} V, multimeter {m} V",
-  "ток {a} А · израсходовано {m} мА·ч": "current {a} A · used {m} mAh"
+  "ток {a} А · израсходовано {m} мА·ч": "current {a} A · used {m} mAh",
+  "0 — плата считает сама при подключении": "0 — the board counts them itself when plugged in",
+  "RTH — домой (без GPS только пищит), LAND — посадка, NONE — только пищит": "RTH — fly home (without GPS it only beeps), LAND — land, NONE — beep only",
+  "{c} В на банку · {s}S": "{c} V per cell · {s}S",
+  "Банок": "Cells",
+  "В на банку": "V per cell",
+  "Ниже порога 5 с подряд — тревога; держится до отключения батареи. Новые пороги на плате — после «Прошить».": "Below a threshold for 5 s in a row — alarm; it stays until the battery is unplugged. New thresholds reach the board after “Flash”.",
+  "Низкая батарея": "Low battery",
+  "Предупредить ниже, В на банку": "Warn below, V per cell",
+  "При тревоге в воздухе": "On alarm in flight",
+  "Тревога ниже, В на банку": "Alarm below, V per cell",
+  "двойной писк, OLED, MAVLink": "double beep, OLED, MAVLink",
+  "оба порога выключены — плата не предупредит о пустой батарее": "both thresholds are off — the board will not warn about an empty battery",
+  "плата: {s}": "board: {s}",
+  "тревога ({c} В) должна быть ниже предупреждения ({w} В)": "the alarm ({c} V) must be below the warning ({w} V)",
+  "тревога ниже 3,0 В на банку — LiPo уже портится": "alarm below 3.0 V per cell — the LiPo is already being damaged",
+  "частый писк и действие ниже": "fast beeping and the action below",
+  "в норме": "normal"
 }
