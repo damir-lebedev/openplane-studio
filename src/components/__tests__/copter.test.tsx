@@ -1612,3 +1612,34 @@ describe("треки моторами (176c)", () => {
     expect(screen.getByRole("button", { name: "Свой трек" })).toBeTruthy();
   });
 });
+
+describe("провод приёмника (117)", () => {
+  beforeEach(() => {
+    sent.length = 0;
+    connect();
+    const onOff = { type: "enum" as const, group: "rx", scope: "master" as const, options: ["OFF", "ON"], value: "OFF", default: "OFF", from: "table" as const };
+    act(() =>
+      useApp.setState((st) => ({
+        copterBoard: dumpedBoard([
+          ...st.copterBoard.order.map((n) => st.copterBoard.params[n]).filter((p) => p.name !== "serialrx_provider"),
+          param("serialrx_provider", { type: "enum", group: "rx", scope: "master", options: ["IBUS", "SBUS", "CRSF", "GHST", "FPORT"], value: "FPORT", default: "IBUS", from: "table" }),
+          param("serialrx_inverted", onOff),
+          param("serialrx_halfduplex", onOff),
+        ]),
+      })),
+    );
+  });
+  afterEach(cleanup);
+
+  it("FPort на два провода — подсказка про один провод, переключатель шлёт set", async () => {
+    render(<CopterView />);
+    tab("Приёмник");
+    const card = document.querySelector('[data-card="rx-wire"]') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(within(card).getByText(/serialrx_halfduplex/)).toBeTruthy();
+    expect(within(card).getByText(/инвертирован/)).toBeTruthy();
+    const onButtons = within(card).getAllByRole("button", { name: "Вкл" });
+    await act(async () => fireEvent.click(onButtons[1]));
+    expect(sent).toContain("set serialrx_halfduplex ON");
+  });
+});

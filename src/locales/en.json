@@ -3132,5 +3132,19 @@
   "По проводу телеметрии регуляторов (serial_esc_uart); мотор, который по нему молчит, — по EDT.": "Over the ESC telemetry wire (serial_esc_uart); a motor that is silent on it is shown from EDT.",
   "Расход": "Used",
   "Регуляторы по очереди шлют температуру, напряжение, ток и мА·ч — смотрите «Моторы → Регуляторы». Ток батареи по ним — current_meter = ESC, напряжение — battery_meter = ESC.": "The ESCs take turns sending temperature, voltage, current and mAh — see «Motors → ESCs». Battery current from them: current_meter = ESC, voltage: battery_meter = ESC.",
-  "провод TLM регуляторов — на RX порта (нужен DShot): температура, ток и мА·ч по моторам": "ESC TLM wire to the port's RX (needs DShot): temperature, current and mAh per motor"
+  "провод TLM регуляторов — на RX порта (нужен DShot): температура, ток и мА·ч по моторам": "ESC TLM wire to the port's RX (needs DShot): temperature, current and mAh per motor",
+  "FPort обычно одним проводом: включите serialrx_halfduplex и подключите приёмник к TX — так дойдёт и телеметрия.": "F.Port usually runs on one wire: turn on serialrx_halfduplex and connect the receiver to TX — telemetry gets through that way too.",
+  "Вкл": "On",
+  "Выкл": "Off",
+  "Куда паять сигнал приёмника и какой он полярности.": "Where to solder the receiver signal and what polarity it has.",
+  "На F405 SBUS — на площадку SBUS платы (там инвертор); с неинвертированного выхода приёмника — serialrx_inverted = ON.": "On F405, SBUS goes to the board's SBUS pad (it has an inverter); from the receiver's uninverted output use serialrx_inverted = ON.",
+  "На F405 один провод с инверсией не работает: возьмите неинвертированный выход F.Port приёмника и serialrx_inverted = ON.": "On F405 a single inverted wire does not work: use the receiver's uninverted F.Port output and serialrx_inverted = ON.",
+  "Обратная полярность": "Reverse polarity",
+  "Один провод (на TX)": "Single wire (on TX)",
+  "Провод приёмника": "Receiver wire",
+  "Сигнал инвертирован (так у SBUS и F.Port).": "The signal is inverted (as SBUS and F.Port are).",
+  "Сигнал прямой.": "The signal is not inverted.",
+  "Этот протокол ничего не шлёт приёмнику — один провод на TX не нужен, хватит RX.": "This protocol sends nothing to the receiver — no need for a single wire on TX, RX is enough.",
+  "← телеметрия": "← telemetry",
+  "⇄ телеметрия тем же проводом": "⇄ telemetry on the same wire"
 }

@@ -3987,3 +3987,14 @@ textarea {
 .dir-wizard h4 {
   margin: 0 0 4px;
 }
+
+/* 117 · Провод приёмника */
+.rx-wire { width: 100%; max-width: 420px; height: auto; margin: 6px 0; }
+.rx-wire .rx-box { fill: var(--panel-2); stroke: var(--line-2); }
+.rx-wire .rx-label { font-size: 11px; fill: var(--text); }
+.rx-wire .rx-pin { font-size: 10px; font-weight: 600; fill: var(--accent); }
+.rx-wire .rx-note { font-size: 9px; fill: var(--text-3); }
+.rx-wire .rx-line { stroke: var(--accent); stroke-width: 2; }
+.rx-wire .rx-line.back { stroke-dasharray: 4 3; opacity: 0.7; }
+.rx-wire .rx-wave path { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+[data-card="rx-wire"] .row { justify-content: space-between; margin: 4px 0; }

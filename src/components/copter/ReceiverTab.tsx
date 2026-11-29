@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { num, rcAutoCutoff, rcStepResponse, tabParams } from "../../core/copterParams";
 import { linkBars, rssiSourceText } from "../../core/link";
+import { rxWire } from "../../core/rxWire";
 import { t } from "../../i18n";
 import { useApp } from "../../store";
 import { Seg } from "../ui";
@@ -92,6 +93,8 @@ function ReceiverBody() {
 
       <LinkCard />
 
+      <RxWireCard />
+
       <RcSmoothingCard />
 
       <RadioSetupCard />
@@ -99,6 +102,58 @@ function ReceiverBody() {
       <div className="wide">
         <ParamList title={t("Приёмник")} params={tabParams(board, "receiver", SMOOTHING)} />
       </div>
+    </div>
+  );
+}
+
+/** 117 · Провод приёмника: ножка, полярность, телеметрия назад — схемой. */
+function RxWireCard() {
+  const board = useCopterBoard();
+  const set = useApp((s) => s.copterSet);
+  const { armed } = useCopterLink();
+  const inv = board.params["serialrx_inverted"];
+  const half = board.params["serialrx_halfduplex"];
+  if (!inv || !half) return null;   // прошивка до 117
+  const value = (n: string) => String(board.pending[n] ?? board.params[n]?.value ?? "OFF");
+  const provider = String(board.params["serialrx_provider"]?.value ?? "");
+  const w = rxWire(provider, value("serialrx_inverted") === "ON", value("serialrx_halfduplex") === "ON");
+  const onOff = [
+    { value: "OFF", label: t("Выкл") },
+    { value: "ON", label: t("Вкл") },
+  ];
+  // сигнал: прямой — покой вверху, инвертированный — внизу
+  const wave = w.inverted ? "M0,16 h10 v-12 h8 v12 h6 v-12 h10 v12 h6" : "M0,4 h10 v12 h8 v-12 h6 v12 h10 v-12 h6";
+  return (
+    <div className="card" data-card="rx-wire">
+      <h3>{t("Провод приёмника")}</h3>
+      <p className="sub">{t("Куда паять сигнал приёмника и какой он полярности.")}</p>
+      <svg viewBox="0 0 300 92" className="rx-wire" role="img" aria-label={t("Провод приёмника")}>
+        <rect x="4" y="18" width="84" height="56" rx="6" className="rx-box" />
+        <text x="46" y="50" textAnchor="middle" className="rx-label">{provider || "RX"}</text>
+        <rect x="212" y="18" width="84" height="56" rx="6" className="rx-box" />
+        <text x="254" y="50" textAnchor="middle" className="rx-label">{t("Полётник")}</text>
+        <line x1="88" y1="36" x2="212" y2="36" className="rx-line" />
+        <text x="206" y="31" textAnchor="end" className="rx-pin">{w.pin}</text>
+        <g transform="translate(124,20)" className="rx-wave"><path d={wave} /></g>
+        {w.telemetry && !w.twoWires && <text x="150" y="52" textAnchor="middle" className="rx-note">{t("⇄ телеметрия тем же проводом")}</text>}
+        {w.twoWires && (
+          <>
+            <line x1="88" y1="60" x2="212" y2="60" className="rx-line back" />
+            <text x="206" y="55" textAnchor="end" className="rx-pin">TX</text>
+            <text x="150" y="74" textAnchor="middle" className="rx-note">{t("← телеметрия")}</text>
+          </>
+        )}
+      </svg>
+      <p className="hint">{w.inverted ? t("Сигнал инвертирован (так у SBUS и F.Port).") : t("Сигнал прямой.")}</p>
+      <div className="row">
+        <span className="muted">{t("Обратная полярность")}</span>
+        <Seg value={value("serialrx_inverted")} options={onOff} onChange={(v) => !armed && void set("serialrx_inverted", v)} />
+      </div>
+      <div className="row">
+        <span className="muted">{t("Один провод (на TX)")}</span>
+        <Seg value={value("serialrx_halfduplex")} options={onOff} onChange={(v) => !armed && void set("serialrx_halfduplex", v)} />
+      </div>
+      {w.hint && <p className="hint warn-text">{t(w.hint)}</p>}
     </div>
   );
 }
