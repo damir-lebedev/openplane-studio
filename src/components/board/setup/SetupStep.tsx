@@ -1,5 +1,5 @@
 // Шаг «Наладка»: проверки по порядку на настоящей плате — датчики, пульт,
-// потеря связи, калибровки, рули, мотор. Сверху — почему ARM сейчас не
+// потеря связи, калибровки, рули, батарея и пищалка, мотор. Сверху — почему ARM сейчас не
 // включится и та ли прошивка на плате.
 
 import { Cable, CircleCheck, ShieldAlert, Terminal, TriangleAlert, Wrench, Zap } from "lucide-react";
@@ -12,6 +12,7 @@ import { t } from "../../../i18n";
 import { useApp } from "../../../store";
 import { useLive } from "../../live/LiveWidgets";
 import { StepHead } from "../../ui";
+import { BatteryCheck } from "./BatteryCheck";
 import { CompassCheck, GroundCheck, MountCheck } from "./CalibrationChecks";
 import { CheckCard, CheckState, useBoardIdentity, useFirmwareMatch, when } from "./common";
 import { FailsafeCheck } from "./FailsafeCheck";
@@ -213,6 +214,15 @@ export function SetupStep() {
         ]
       : []),
     { id: "surfaces", title: t("Рули"), state: fromRecord("surfaces"), summary: done("surfaces") ?? t("каждый руль в свою сторону"), body: <SurfacesCheck /> },
+    {
+      id: "battery",
+      title: t("Батарея и пищалка"),
+      state: fromRecord("battery"),
+      summary:
+        done("battery") ??
+        (live?.vb !== undefined && live.vb >= 2 ?t("{v} В — сверить с мультиметром", { v: live.vb.toFixed(2) }) : t("мультиметр и три писка")),
+      body: <BatteryCheck />,
+    },
     { id: "motor", title: t("Мотор"), state: fromRecord("motor"), summary: done("motor") ?? t("винт снят!"), body: <MotorCheck /> },
     ...(hasLight
       ? [{ id: "lights" as const, title: t("Огни"), state: fromRecord("lights"), summary: done("lights") ?? t("лампа на LIGHT: яркость и строб"), body: <LightsCheck /> }]

@@ -273,7 +273,7 @@ export function procLine(p: Proc, raw: string): Proc {
 
 // --- почему не армится ---
 
-export type SetupCheckId = "sensors" | "tx" | "failsafe" | "mount" | "ground" | "compass" | "surfaces" | "motor" | "lights" | "pyro";
+export type SetupCheckId = "sensors" | "tx" | "failsafe" | "mount" | "ground" | "compass" | "surfaces" | "motor" | "lights" | "pyro" | "battery";
 
 export interface ArmHint {
   text: string;

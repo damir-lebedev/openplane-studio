@@ -149,6 +149,44 @@ describe("мастер наладки на фейковой плате", () => {
     expect(btn().disabled).toBe(true);
   });
 
+  it("батарея: подгонка под мультиметр и ваттметр пишет BATT_* в проект, «Пискнуть» шлёт beep test", () => {
+    render(<SetupStep />);
+    open("Батарея и пищалка");
+    expect(screen.getByText(/не шлёт напряжение батареи/)).toBeTruthy();   // старая прошивка
+    live({ vb: 0.1, vbu: 0.1, cv: 0.5, ia: 0, mah: 0, isens: false });
+    expect(screen.getByText("нет батареи")).toBeTruthy();
+    live({ vb: 12.3, vbu: 12.3, cv: 0.5, ia: 0, mah: 3, isens: false });
+    expect(screen.getByText("12.30 В")).toBeTruthy();
+    expect(screen.getByText("3S LiPo, 4.10 В на банку")).toBeTruthy();
+    expect(screen.getByText(/датчик тока не настроен · выход 0.500 В/)).toBeTruthy();
+
+    const [voltInput, ampInput] = screen.getAllByRole("spinbutton") as HTMLInputElement[];
+    fireEvent.change(voltInput, { target: { value: "12.56" } });
+    fireEvent.click(screen.getAllByText("Подогнать")[0]);
+    expect(effectiveParam(manifest, plane(), "BATT_VOLT_TRIM")).toBe(1.0211);
+    expect(screen.getByText("12.56 В")).toBeTruthy();                       // сразу с новой поправкой
+
+    fireEvent.click(screen.getByText("Поставить ноль"));
+    expect(effectiveParam(manifest, plane(), "BATT_AMPS_OFFSET_V")).toBe(0.5);
+    live({ vb: 12.3, vbu: 12.3, cv: 0.75, ia: 0, mah: 3, isens: false });
+    fireEvent.change(ampInput, { target: { value: "10" } });
+    fireEvent.click(screen.getAllByText("Подогнать")[1]);
+    expect(effectiveParam(manifest, plane(), "BATT_AMPS_PER_VOLT")).toBe(40);
+    expect(screen.getByText("ток 10.0 А · израсходовано 3 мА·ч")).toBeTruthy();
+
+    fireEvent.change(voltInput, { target: { value: "20" } });
+    fireEvent.click(screen.getAllByText("Подогнать")[0]);
+    expect(screen.getByText(/расхождение больше 20 %/)).toBeTruthy();
+    expect(effectiveParam(manifest, plane(), "BATT_VOLT_TRIM")).toBe(1.0211);
+
+    fireEvent.click(screen.getByText("Пискнуть"));
+    expect(sent).toContain("beep test");
+    live({ vb: 12.3, vbu: 12.3, cv: 0.5, beep: true });
+    expect((screen.getByText("Пискнуть").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("Три писка, напряжение сходится"));
+    expect(plane().setup?.battery?.note).toBe("12.56 В, пищалка слышна");
+  });
+
   it("огней нет у платы без выхода LIGHT — карточки нет", () => {
     const p = importFromFirmware(manifest, "Тест", "matek-h743");
     useApp.setState({ planes: [p], currentId: p.id });

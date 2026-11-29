@@ -578,6 +578,34 @@ button.pill.active {
   box-shadow: 0 0 18px rgba(255, 210, 63, 0.6);
   transition: opacity 60ms linear;
 }
+.batt-face {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: var(--muted, #888);
+  border: 2px solid currentColor;
+}
+.batt-face.on {
+  color: #0f2a12;
+  background: radial-gradient(circle, #d8ffd9 0%, #4cd964 60%, #23893a 100%);
+  border-color: #4cd964;
+}
+.batt-volts {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text, inherit);
+}
+.batt-fit {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.batt-fit .row {
+  gap: 8px;
+  align-items: center;
+}
 .pyro-warn {
   display: flex;
   gap: 8px;

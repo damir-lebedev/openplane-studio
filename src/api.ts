@@ -180,6 +180,16 @@ export interface LiveFrame {
   /** запал PYRO: состояние PyroController (safe, ready, hold, fire, test, spent) и сколько ещё держать тумблер, мс */
   pyro?: string;
   pyroh?: number;
+  /** батарея (control/BatteryMonitor.h): В с поправкой BATT_VOLT_TRIM и без неё, выход датчика тока В,
+   * ток А, мА·ч с включения, настроен ли датчик тока; нет полей — старая прошивка или плата без B1 */
+  vb?: number;
+  vbu?: number;
+  cv?: number;
+  ia?: number;
+  mah?: number;
+  isens?: boolean;
+  /** идёт проверка пищалки ("beep test") */
+  beep?: boolean;
   hz: number;
 }
 
