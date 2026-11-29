@@ -330,5 +330,12 @@
  "чувствительность стиков, %": "stick rates, %",
  "шасси с колёсами": "wheeled landing gear",
  "шина гироскопа": "gyro bus",
- "элероны на двух сервах": "ailerons on two servos"
+ "элероны на двух сервах": "ailerons on two servos",
+ "«Найди меня»: тройная вспышка после посадки и при потере связи на земле\n(через LIGHT_FIND_ME_DELAY_MS), частый строб при потере связи в воздухе.": "“Find me”: a triple flash after landing and when the link is lost on the ground\n(after LIGHT_FIND_ME_DELAY_MS), a fast strobe when the link is lost in the air.",
+ "Огни/фара на выходе LIGHT (Config::PIN_LIGHT, control/LightController.h).\nOFF — не горят, ON — постоянно, DIM — постоянно вполсилы (LIGHT_DIM_PCT),\nSTROBE — авиационный строб (двойная вспышка раз в секунду), STATUS —\nпо состоянию: DISARM — вспышка раз в 2 с, ARM — горит, автопилот — мигает.\nFeature::LIGHTS на тумблере — горят, только пока он включён.": "Lights/landing light on the LIGHT output (Config::PIN_LIGHT, control/LightController.h).\nOFF — off, ON — always on, DIM — always on at reduced brightness (LIGHT_DIM_PCT),\nSTROBE — aviation strobe (a double flash every second), STATUS —\nby state: disarmed — a flash every 2 s, armed — on, autopilot — blinking.\nFeature::LIGHTS on a switch — on only while the switch is on.",
+ "Огни/фара — разъём LIGHT платы-носителя (docs/FC_BOARD_H743.md, 5.4):\nключ Q2 на 5 В, ~2 А. ШИМ TIM1 — общий с AUX2 (PE9), поэтому 50 Гц.": "Lights — the LIGHT connector of the carrier board (docs/FC_BOARD_H743.md, 5.4):\nswitch Q2 at 5 V, ~2 A. PWM on TIM1 is shared with AUX2 (PE9), hence 50 Hz.",
+ "выход огней (control/LightController.h) — не разведён": "lights output (control/LightController.h) — not wired",
+ "выход огней LIGHT": "LIGHT lights output",
+ "огни/фара (режим — LIGHT_MODE в Config.h)": "lights (mode — LIGHT_MODE in Config.h)",
+ "огни/фара включены (режим — LIGHT_MODE)": "lights on (mode — LIGHT_MODE)"
 }

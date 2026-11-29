@@ -6,7 +6,7 @@ import { Cable, CircleCheck, ShieldAlert, Terminal, TriangleAlert, Wrench, Zap }
 import { ReactElement, useEffect, useState } from "react";
 
 import { armBlockHint, SetupCheckId } from "../../../core/live";
-import { isNone } from "../../../core/manifest";
+import { findBoard, isNone } from "../../../core/manifest";
 import { runFlash } from "../../../flash";
 import { t } from "../../../i18n";
 import { useApp } from "../../../store";
@@ -15,6 +15,7 @@ import { StepHead } from "../../ui";
 import { CompassCheck, GroundCheck, MountCheck } from "./CalibrationChecks";
 import { CheckCard, CheckState, useBoardIdentity, useFirmwareMatch, when } from "./common";
 import { FailsafeCheck } from "./FailsafeCheck";
+import { LightsCheck } from "./LightsCheck";
 import { BenchCard, MotorCheck } from "./MotorCheck";
 import { SensorsCheck, useSensorsState } from "./SensorsCheck";
 import { SurfacesCheck } from "./SurfacesCheck";
@@ -154,6 +155,8 @@ export function SetupStep() {
   const sensors = useSensorsState();
   const [open, setOpen] = useState<SetupCheckId | null>(null);
   const hasMag = !isNone(plane.sensors.mag);
+  const manifest = useApp((s) => s.manifest);
+  const hasLight = !!(manifest && findBoard(manifest, plane.board)?.outputs.light);
   const rec = (id: SetupCheckId) => plane.setup?.[id];
 
   // Калибровку запустили (из приложения или с пульта) — показать её карточку.
@@ -209,6 +212,9 @@ export function SetupStep() {
       : []),
     { id: "surfaces", title: t("Рули"), state: fromRecord("surfaces"), summary: done("surfaces") ?? t("каждый руль в свою сторону"), body: <SurfacesCheck /> },
     { id: "motor", title: t("Мотор"), state: fromRecord("motor"), summary: done("motor") ?? t("винт снят!"), body: <MotorCheck /> },
+    ...(hasLight
+      ? [{ id: "lights" as const, title: t("Огни"), state: fromRecord("lights"), summary: done("lights") ?? t("лампа на LIGHT: яркость и строб"), body: <LightsCheck /> }]
+      : []),
   ];
   const okCount = checks.filter((c) => c.state === "ok").length;
 

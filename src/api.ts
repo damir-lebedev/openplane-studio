@@ -174,6 +174,9 @@ export interface LiveFrame {
   block: string | null;
   cal: "LEVEL" | "PARK" | null;
   feat: string[];
+  /** огни: яркость 0..255 и узор LightController (OFF, STROBE, FIND_ME, TEST…) */
+  light?: number;
+  lightp?: string;
   hz: number;
 }
 

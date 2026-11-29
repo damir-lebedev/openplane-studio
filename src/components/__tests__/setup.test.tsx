@@ -110,6 +110,28 @@ describe("мастер наладки на фейковой плате", () => {
     expect(screen.getByText(/не отвечает на 0x2C/)).toBeTruthy();
   });
 
+  it("огни: «Проверить свет» шлёт light test, кадр показывает узор, «Горит и мигает» — пройдено", () => {
+    render(<SetupStep />);
+    open("Огни");
+    expect(screen.getByText(/строб: двойная вспышка/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Проверить свет"));
+    expect(sent).toContain("light test");
+    live({ light: 255, lightp: "TEST" });
+    expect(screen.getByText("сейчас: проверка, 100 %")).toBeTruthy();
+    expect((screen.getByText("Проверить свет").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("Горит и мигает"));
+    expect(plane().setup?.lights?.note).toBe("свет и строб видны");
+    live({ arm: true, light: 0, lightp: "OFF" });
+    expect(screen.getByText("сначала DISARM")).toBeTruthy();
+  });
+
+  it("огней нет у платы без выхода LIGHT — карточки нет", () => {
+    const p = importFromFirmware(manifest, "Тест", "matek-h743");
+    useApp.setState({ planes: [p], currentId: p.id });
+    render(<SetupStep />);
+    expect(screen.queryByText("Огни")).toBeNull();
+  });
+
   it("потеря связи: пульт выключили — плата увидела — включили — пройдено", () => {
     render(<SetupStep />);
     open("Потеря связи");

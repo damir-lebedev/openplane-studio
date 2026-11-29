@@ -12,6 +12,8 @@ export interface BoardOutputs {
   aux1: boolean;
   aux2: boolean;
   buzzer: boolean;
+  /** выход огней LIGHT (Config::PIN_LIGHT) */
+  light?: boolean;
   screen: boolean;
   battery: boolean;
   gpsTx: boolean;

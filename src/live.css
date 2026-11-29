@@ -563,6 +563,21 @@ button.pill.active {
 .fs-story {
   padding: 10px 14px;
 }
+.lights-check {
+  gap: 16px;
+  align-items: center;
+}
+.lights-check .lamp {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: #1a1400;
+  background: radial-gradient(circle, #fff6c4 0%, #ffd23f 55%, #c99400 100%);
+  box-shadow: 0 0 18px rgba(255, 210, 63, 0.6);
+  transition: opacity 60ms linear;
+}
 .fs-story .drawer-sub {
   margin-top: 0;
 }
