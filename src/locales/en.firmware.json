@@ -337,5 +337,11 @@
  "выход огней (control/LightController.h) — не разведён": "lights output (control/LightController.h) — not wired",
  "выход огней LIGHT": "LIGHT lights output",
  "огни/фара (режим — LIGHT_MODE в Config.h)": "lights (mode — LIGHT_MODE in Config.h)",
- "огни/фара включены (режим — LIGHT_MODE)": "lights on (mode — LIGHT_MODE)"
+ "огни/фара включены (режим — LIGHT_MODE)": "lights on (mode — LIGHT_MODE)",
+ "Запал на выходе PYRO (Config::PIN_PYRO, control/PyroController.h), напр.\nвыброс парашюта. Один импульс PYRO_PULSE_MS, потом выход заблокирован до\nперезагрузки. Тумблер Feature::PYRO держать PYRO_HOLD_MS подряд (дребезг\nи мусор в канале не срабатывают); после включения платы и возврата связи\nтумблер сначала опустить. PYRO_ARMED_ONLY — с тумблера только в ARM.\nPYRO_FAILSAFE_MS — сработать при потере связи в ARM дольше этого; 0 — никогда.": "Igniter on the PYRO output (Config::PIN_PYRO, control/PyroController.h), e.g.\na parachute release. One PYRO_PULSE_MS pulse, then the output is locked until\nreboot. Hold the Feature::PYRO switch for PYRO_HOLD_MS in a row (bounce\nand channel garbage do not fire); after power-up and after the link returns,\nput the switch down first. PYRO_ARMED_ONLY — from the switch only when armed.\nPYRO_FAILSAFE_MS — fire on link loss while armed for longer than this; 0 — never.",
+ "Запал — разъём PYRO платы-носителя (5.4): ключ Q3, питание запала от\nбатареи через перемычку ARM (control/PyroController.h).": "Igniter — the PYRO connector of the carrier board (5.4): switch Q3, igniter power from\nthe battery through the ARM jumper (control/PyroController.h).",
+ "выход запала (control/PyroController.h) — не разведён": "igniter output (control/PyroController.h) — not wired",
+ "выход запала PYRO": "PYRO igniter output",
+ "запал (парашют): держать PYRO_HOLD_MS — один импульс": "igniter (parachute): hold for PYRO_HOLD_MS — one pulse",
+ "запал: держать PYRO_HOLD_MS (Config.h)": "igniter: hold for PYRO_HOLD_MS (Config.h)"
 }

@@ -578,6 +578,28 @@ button.pill.active {
   box-shadow: 0 0 18px rgba(255, 210, 63, 0.6);
   transition: opacity 60ms linear;
 }
+.pyro-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--warn, #e0a100);
+}
+.pyro-key {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: var(--muted, #888);
+  border: 2px solid currentColor;
+  transition: all 60ms linear;
+}
+.pyro-key.on {
+  color: #fff;
+  background: radial-gradient(circle, #ffb36b 0%, #ff5a1f 60%, #b32400 100%);
+  border-color: #ff5a1f;
+  box-shadow: 0 0 18px rgba(255, 90, 31, 0.7);
+}
 .fs-story .drawer-sub {
   margin-top: 0;
 }

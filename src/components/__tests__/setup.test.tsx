@@ -125,6 +125,30 @@ describe("мастер наладки на фейковой плате", () => {
     expect(screen.getByText("сначала DISARM")).toBeTruthy();
   });
 
+  it("запал: без отметки «лампа» кнопка закрыта, pyro test, сброс блокировки, в ARM — нет", () => {
+    render(<SetupStep />);
+    open("Запал");
+    expect(screen.getByText(/Импульс 1 с, если держать тумблер 1 с в ARM/)).toBeTruthy();
+    expect(screen.getByText(/При потере связи не срабатывает/)).toBeTruthy();
+    const btn = () => screen.getByText("Проверить запал").closest("button") as HTMLButtonElement;
+    expect(btn().disabled).toBe(true);
+    fireEvent.click(screen.getByText("Вместо запала подключена лампа"));
+    expect(btn().disabled).toBe(false);
+    fireEvent.click(btn());
+    expect(sent).toContain("pyro test");
+    live({ pyro: "test" });
+    expect(screen.getByText("сейчас: проверка: ключ открыт")).toBeTruthy();
+    expect(btn().disabled).toBe(true);
+    fireEvent.click(screen.getByText("Лампа зажглась"));
+    expect(plane().setup?.pyro?.note).toBe("лампа зажглась на время импульса");
+    live({ pyro: "spent" });
+    fireEvent.click(screen.getByText("Снять блокировку"));
+    expect(sent).toContain("pyro reset");
+    live({ arm: true, pyro: "hold", pyroh: 400 });
+    expect(screen.getByText("сейчас: тумблер держат — ещё 0,4 с")).toBeTruthy();
+    expect(btn().disabled).toBe(true);
+  });
+
   it("огней нет у платы без выхода LIGHT — карточки нет", () => {
     const p = importFromFirmware(manifest, "Тест", "matek-h743");
     useApp.setState({ planes: [p], currentId: p.id });

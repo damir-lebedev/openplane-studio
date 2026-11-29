@@ -31,6 +31,7 @@ export function haveTokens(manifest: Manifest, project: PlaneProject): Have {
     aux2: !!out?.aux2 && a.camera,
     buzzer: !!out?.buzzer && a.buzzer,
     light: !!out?.light,
+    pyro: !!out?.pyro,
     esc3d: a.esc === "bidirectional",
   };
 }

@@ -16,6 +16,7 @@ import { CompassCheck, GroundCheck, MountCheck } from "./CalibrationChecks";
 import { CheckCard, CheckState, useBoardIdentity, useFirmwareMatch, when } from "./common";
 import { FailsafeCheck } from "./FailsafeCheck";
 import { LightsCheck } from "./LightsCheck";
+import { PyroCheck } from "./PyroCheck";
 import { BenchCard, MotorCheck } from "./MotorCheck";
 import { SensorsCheck, useSensorsState } from "./SensorsCheck";
 import { SurfacesCheck } from "./SurfacesCheck";
@@ -157,6 +158,7 @@ export function SetupStep() {
   const hasMag = !isNone(plane.sensors.mag);
   const manifest = useApp((s) => s.manifest);
   const hasLight = !!(manifest && findBoard(manifest, plane.board)?.outputs.light);
+  const hasPyro = !!(manifest && findBoard(manifest, plane.board)?.outputs.pyro);
   const rec = (id: SetupCheckId) => plane.setup?.[id];
 
   // Калибровку запустили (из приложения или с пульта) — показать её карточку.
@@ -214,6 +216,9 @@ export function SetupStep() {
     { id: "motor", title: t("Мотор"), state: fromRecord("motor"), summary: done("motor") ?? t("винт снят!"), body: <MotorCheck /> },
     ...(hasLight
       ? [{ id: "lights" as const, title: t("Огни"), state: fromRecord("lights"), summary: done("lights") ?? t("лампа на LIGHT: яркость и строб"), body: <LightsCheck /> }]
+      : []),
+    ...(hasPyro
+      ? [{ id: "pyro" as const, title: t("Запал"), state: fromRecord("pyro"), summary: done("pyro") ?? t("лампа 12 В вместо запала"), body: <PyroCheck /> }]
       : []),
   ];
   const okCount = checks.filter((c) => c.state === "ok").length;

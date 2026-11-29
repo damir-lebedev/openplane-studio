@@ -14,6 +14,8 @@ export interface BoardOutputs {
   buzzer: boolean;
   /** выход огней LIGHT (Config::PIN_LIGHT) */
   light?: boolean;
+  /** выход запала PYRO (Config::PIN_PYRO) */
+  pyro?: boolean;
   screen: boolean;
   battery: boolean;
   gpsTx: boolean;

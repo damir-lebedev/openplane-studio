@@ -177,6 +177,9 @@ export interface LiveFrame {
   /** огни: яркость 0..255 и узор LightController (OFF, STROBE, FIND_ME, TEST…) */
   light?: number;
   lightp?: string;
+  /** запал PYRO: состояние PyroController (safe, ready, hold, fire, test, spent) и сколько ещё держать тумблер, мс */
+  pyro?: string;
+  pyroh?: number;
   hz: number;
 }
 
