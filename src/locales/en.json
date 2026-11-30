@@ -3168,5 +3168,13 @@
   "Провод F.Port приёмника — на {rx}, питание 5 В. Сигнал инвертированный, его переворачивает сам UART платы. Телеметрия и настройка с пульта (Lua) — одним проводом на {tx} и serialrx_halfduplex = ON.": "Receiver's F.Port wire to {rx}, 5 V power. The signal is inverted; the board's UART flips it itself. Telemetry and setup from the radio (Lua) — one wire to {tx} and serialrx_halfduplex = ON.",
   "Сигнальный провод SRXL2 — на {tx} (прошивка сама включает один провод), питание 3.3 В у SPM4651T. Порядок каналов Spektrum — TAER. Привязка — кнопкой ниже.": "SRXL2 signal wire to {tx} (the firmware switches to one wire itself), 3.3 V power for the SPM4651T. Spektrum channel order is TAER. Bind with the button below.",
   "Сохраните и выключите питание полностью (батарею и USB), потом включите: спутник замигает — включите пульт в режиме привязки. После привязки настройка сама станет 0.": "Save and remove power completely (battery and USB), then power up: the satellite blinks — turn the radio on in bind mode. After binding the setting returns to 0 by itself.",
-  "Сохраните, перезапустите плату и включите пульт в режиме привязки. После привязки настройка сама станет 0.": "Save, restart the board and turn the radio on in bind mode. After binding the setting returns to 0 by itself."
+  "Сохраните, перезапустите плату и включите пульт в режиме привязки. После привязки настройка сама станет 0.": "Save, restart the board and turn the radio on in bind mode. After binding the setting returns to 0 by itself.",
+  "Менять настройки и прошивать — пока в ESC Configurator (esc-configurator.com) или BLHeli Configurator через эту плату.": "To change settings or flash, use ESC Configurator (esc-configurator.com) or BLHeli Configurator through this board for now.",
+  "На моторах разные прошивки — моторы будут вести себя по-разному: прошейте одну во все.": "The motors run different firmware and will behave differently: flash the same one to all of them.",
+  "Плата говорит с загрузчиком каждого регулятора по сигнальному проводу (ESC passthrough): BLHeli_S, Bluejay, BLHeli_32, AM32. Нужна батарея; после чтения плата перезагрузится.": "The board talks to each ESC's bootloader over its signal wire (ESC passthrough): BLHeli_S, Bluejay, BLHeli_32, AM32. A battery is needed; the board reboots after reading.",
+  "Прочитать регуляторы": "Read ESCs",
+  "Прошивка регуляторов": "ESC firmware",
+  "Цель": "Target",
+  "Чип": "Chip",
+  "не отвечает: нет батареи, провод или регулятор без загрузчика BLHeli": "no answer: no battery, a wire, or an ESC without a BLHeli bootloader"
 }

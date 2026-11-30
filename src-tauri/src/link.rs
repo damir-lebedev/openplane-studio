@@ -20,12 +20,14 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
 use crate::blackbox;
+use crate::escs;
 use crate::util::Res;
 
 /// Что поток связи делает по просьбе приложения.
 enum Msg {
     Bytes(Vec<u8>),
     Blackbox(blackbox::Job, Sender<Res<blackbox::Done>>),
+    Escs(Sender<Res<escs::EscReport>>),
 }
 
 struct Handle {
@@ -353,6 +355,12 @@ fn run(app: AppHandle, port: String, mut serial: BoxPort, stop: Arc<AtomicBool>,
                     let _ = reply.send(result);
                     next_live = Instant::now() + Duration::from_millis(300);
                 }
+                Msg::Escs(reply) => {
+                    // плата после выхода из passthrough перезагружается — связь переподключится
+                    pending.clear();
+                    let _ = reply.send(escs::read_all(&mut serial));
+                    next_live = Instant::now() + Duration::from_millis(300);
+                }
             }
         }
         if error.is_some() {
@@ -490,6 +498,21 @@ impl LinkState {
             }
         }
         answer.recv_timeout(Duration::from_secs(30 * 60)).map_err(|_| "чёрный ящик: нет ответа от потока связи".to_string())?
+    }
+
+    /// Регуляторы через passthrough (escs.rs) — тем же потоком связи.
+    pub fn escs(&self) -> Res<escs::EscReport> {
+        let (reply, answer) = channel::<Res<escs::EscReport>>();
+        {
+            let guard = self.0.lock().map_err(|_| "связь: блокировка")?;
+            match guard.as_ref() {
+                Some(h) if h.thread.as_ref().map(|t| !t.is_finished()).unwrap_or(false) => {
+                    h.tx.send(Msg::Escs(reply)).map_err(|_| "связь закрыта".to_string())?;
+                }
+                _ => return Err("плата не подключена".into()),
+            }
+        }
+        answer.recv_timeout(Duration::from_secs(120)).map_err(|_| "регуляторы: нет ответа от потока связи".to_string())?
     }
 
     pub fn port(&self) -> Option<String> {

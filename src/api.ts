@@ -2,6 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { OtaStatus } from "./core/wifiFlash";
+import type { EscReport } from "./core/escPassthrough";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 
 import { CopterFirmwareConfig, CopterProject } from "./core/copter";
@@ -480,6 +481,8 @@ export const api = {
   linkPort: () => invoke<string | null>("link_port"),
   /** Чёрный ящик: полёты на плате (по связи). */
   bbList: () => invoke<BoardFlights>("blackbox_list"),
+  /** Регуляторы через полётник (ESC passthrough); плата после этого перезагружается. */
+  escsRead: () => invoke<EscReport>("escs_read"),
   /** Выгрузить полёт в папку проекта; путь к .bbl. */
   bbDownload: (flight: number, project: string | null) => invoke<string>("blackbox_download", { flight, project }),
   bbFiles: (project: string | null) => invoke<LogFile[]>("blackbox_files", { project }),

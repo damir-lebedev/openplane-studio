@@ -14,6 +14,8 @@ import { useEffect, useRef, useState } from "react";
 import { FrameMotor, tabParams } from "../../core/copterParams";
 import { cancelSteps, Dir, flipSteps, runSteps, saveSteps, startSteps, Step, wizardPct } from "../../core/motorDirection";
 import { ESC_HOT_C, escRows, escTotalAmps } from "../../core/escTelemetry";
+import { EscReport, escChip, escFirmware, escMismatch, escTarget } from "../../core/escPassthrough";
+import { api } from "../../api";
 import { DYN_IDLE_PARAMS, dynIdleFrom, DynIdleState, dynIdleState, throttleCutTrace } from "../../core/dynIdle";
 import { EZ_DEFAULT, MIX_CASES, MIXER_TYPES, MixerType, mixQuadX } from "../../core/mixerType";
 import { parseMotorOrder, swapOutputs } from "../../core/motorOrder";
@@ -155,6 +157,8 @@ export function MotorsBody({ simple = false }: { simple?: boolean }) {
       {dshot && <DirectionCard motors={motors} picked={picked} busy={armed || spinning} wizard={wizard} canWizard={propsOff && !armed} pct={pct} />}
 
       {dshot && <EscCard />}
+
+      {!simple && <EscFirmwareCard armed={armed} />}
 
       {!simple && <MixerCard />}
 
@@ -373,6 +377,64 @@ export function EscCard() {
       {total !== null && <p className="hint">{t("Всего {a} А по регуляторам — защите по току хватает и без датчика тока на плате.", { a: total.toFixed(0) })}</p>}
       <p className="hint">{t("Горячий — от {c} °C: Bluejay и BLHeli_32 сами режут газ около 140 °C.", { c: ESC_HOT_C })}</p>
       {edt && <ParamRow p={edt} title={t("Расширенная телеметрия (dshot_edt)")} />}
+    </div>
+  );
+}
+
+/** 094: регуляторы через полётник — чип, прошивка и цель на каждом моторе. */
+export function EscFirmwareCard({ armed }: { armed: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<EscReport | null>(null);
+  const [error, setError] = useState("");
+  const read = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setReport(await api.escsRead());
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card">
+      <h3>{t("Прошивка регуляторов")}</h3>
+      <p className="sub">{t("Плата говорит с загрузчиком каждого регулятора по сигнальному проводу (ESC passthrough): BLHeli_S, Bluejay, BLHeli_32, AM32. Нужна батарея; после чтения плата перезагрузится.")}</p>
+      <button className="btn" disabled={busy || armed} onClick={read}>
+        {busy ? t("Читаю…") : t("Прочитать регуляторы")}
+      </button>
+      {error && <p className="warn-text">{error}</p>}
+      {report && (
+        <table className="table" style={{ marginTop: 10 }}>
+          <thead>
+            <tr>
+              <th />
+              <th>{t("Прошивка")}</th>
+              <th>{t("Цель")}</th>
+              <th>{t("Чип")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.escs.map((e) => (
+              <tr key={e.index} className={e.ok ? undefined : "warn-text"}>
+                <td className="mono">M{e.index + 1}</td>
+                {e.ok ? (
+                  <>
+                    <td>{escFirmware(e)}</td>
+                    <td className="mono">{escTarget(e) || "—"}</td>
+                    <td className="mono">{escChip(e)}</td>
+                  </>
+                ) : (
+                  <td colSpan={3}>{t("не отвечает: нет батареи, провод или регулятор без загрузчика BLHeli")}</td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {report && escMismatch(report) && <p className="warn-text">{t("На моторах разные прошивки — моторы будут вести себя по-разному: прошейте одну во все.")}</p>}
+      <p className="hint">{t("Менять настройки и прошивать — пока в ESC Configurator (esc-configurator.com) или BLHeli Configurator через эту плату.")}</p>
     </div>
   );
 }

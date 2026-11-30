@@ -4,6 +4,7 @@
 //! системе: USB и COM-порты, PlatformIO, файлы ангара.
 
 mod blackbox;
+mod escs;
 mod devices;
 mod dfuse;
 mod firmware;
@@ -470,6 +471,12 @@ async fn blackbox_download(app: AppHandle, flight: u16, project: Option<String>)
     .await
 }
 
+/// Регуляторы через полётник (ESC passthrough): что на каждом моторе; плата потом перезагрузится.
+#[tauri::command]
+async fn escs_read(app: AppHandle) -> Res<escs::EscReport> {
+    blocking(move || app.state::<link::LinkState>().escs()).await
+}
+
 #[tauri::command]
 async fn blackbox_files(app: AppHandle, project: Option<String>) -> Res<Vec<blackbox::LogFile>> {
     blocking(move || blackbox::files(&app, project.as_deref())).await
@@ -536,6 +543,7 @@ pub fn run() {
             link_send,
             link_port,
             blackbox_list,
+            escs_read,
             blackbox_download,
             blackbox_files,
             blackbox_read,
