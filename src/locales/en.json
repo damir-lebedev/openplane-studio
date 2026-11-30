@@ -3146,5 +3146,12 @@
   "Сигнал прямой.": "The signal is not inverted.",
   "Этот протокол ничего не шлёт приёмнику — один провод на TX не нужен, хватит RX.": "This protocol sends nothing to the receiver — no need for a single wire on TX, RX is enough.",
   "← телеметрия": "← telemetry",
-  "⇄ телеметрия тем же проводом": "⇄ telemetry on the same wire"
+  "⇄ телеметрия тем же проводом": "⇄ telemetry on the same wire",
+  "Ghost отвечает пульту только по одному проводу: сигнальный — на TX платы и serialrx_halfduplex = ON.": "Ghost answers the radio only over a single wire: signal wire to the board's TX and serialrx_halfduplex = ON.",
+  "ImmersionRC Ghost — запросы и ответы идут тем же проводом, что и стики (на TX платы). Телеметрия — в режимах Normal, Race, Long Range, Race250.": "ImmersionRC Ghost — requests and replies travel over the same wire as the sticks (on the board's TX). Telemetry works in Normal, Race, Long Range and Race250 modes.",
+  "Кадров от приёмника нет — проверьте сигнальный провод Ghost (на TX платы при serialrx_halfduplex = ON, иначе на RX) и питание; приёмник привязан к модулю (светодиод горит ровно).": "No frames from the receiver — check the Ghost signal wire (to the board's TX with serialrx_halfduplex = ON, otherwise to RX) and power; the receiver must be bound to the module (LED solid).",
+  "Настройка с пульта работает с CRSF (ExpressLRS, Crossfire) и GHST (Ghost). С SBUS и IBUS обратного канала нет.": "Setup from the radio works with CRSF (ExpressLRS, Crossfire) and GHST (Ghost). SBUS and IBUS have no return channel.",
+  "Один провод (полудуплекс)": "Single wire (half duplex)",
+  "Приёмник по CRSF или GHST": "Receiver on CRSF or GHST",
+  "Сигнальный провод Ghost — на {tx} и serialrx_halfduplex = ON, питание 5 В: тем же проводом идут стики, телеметрия в пульт и настройка с пульта. Только стики — можно на {rx}.": "Ghost signal wire to {tx} with serialrx_halfduplex = ON, 5 V power: sticks, telemetry to the radio and setup from the radio all travel over that wire. Sticks only — {rx} also works."
 }

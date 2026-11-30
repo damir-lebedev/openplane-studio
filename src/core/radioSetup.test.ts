@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { dumpedBoard, param } from "./__fixtures__/copterBoard";
 import { radioReady, radioSetupSteps } from "./radioSetup";
 
-const rx = (provider: string, telemetry?: string) =>
+const rx = (provider: string, telemetry?: string, halfDuplex?: string) =>
   dumpedBoard([
-    param("serialrx_provider", { type: "enum", group: "receiver", scope: "master", options: ["IBUS", "SBUS", "CRSF"], value: provider, default: "CRSF" }),
+    param("serialrx_provider", { type: "enum", group: "receiver", scope: "master", options: ["IBUS", "SBUS", "CRSF", "GHST"], value: provider, default: "CRSF" }),
     ...(telemetry ? [param("crsf_telemetry", { type: "enum", group: "receiver", scope: "master", options: ["OFF", "ON"], value: telemetry, default: "ON" })] : []),
+    ...(halfDuplex ? [param("serialrx_halfduplex", { type: "enum", group: "receiver", scope: "master", options: ["OFF", "ON"], value: halfDuplex, default: "OFF" })] : []),
   ]);
 
 describe("настройка с пульта (188)", () => {
@@ -29,5 +30,13 @@ describe("настройка с пульта (188)", () => {
     expect(sbus[0].ok).toBe(false);
     expect(sbus[0].fix).toBeUndefined();
     expect(radioReady(rx("SBUS", "ON"))).toBe(false);
+  });
+
+  it("GHST (115b): только одним проводом — иначе кнопка полудуплекса", () => {
+    const two = radioSetupSteps(rx("GHST", "ON", "OFF"));
+    expect(two[0].ok).toBe(false);
+    expect(two[0].fix).toMatchObject({ name: "serialrx_halfduplex", value: "ON" });
+    expect(radioReady(rx("GHST", "ON", "ON"))).toBe(true);
+    expect(radioSetupSteps(rx("GHST", "ON", "ON"))[0].fix).toBeUndefined();
   });
 });

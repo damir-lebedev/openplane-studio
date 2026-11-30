@@ -1,5 +1,6 @@
 // «Настройка с пульта» (188): PID, расходы, VTX из Lua-скриптов Betaflight на
-// EdgeTX — прошивка отвечает на их MSP через CRSF (plane: copter/CrsfMsp.h).
+// EdgeTX — прошивка отвечает на их MSP через CRSF (plane: copter/CrsfMsp.h)
+// и GHST (115b, copter/GhstTelemetry.h: тот же провод, полудуплекс).
 // Здесь — что для этого должно быть на плате, по шагам.
 
 import { N_ } from "../i18n";
@@ -18,16 +19,24 @@ export interface RadioStep {
 const val = (b: CopterBoard, name: string) => String(b.params[name]?.value ?? "").toUpperCase();
 
 export function radioSetupSteps(b: CopterBoard): RadioStep[] {
-  const crsf = val(b, "serialrx_provider") === "CRSF";
+  const provider = val(b, "serialrx_provider");
+  const ghost = provider === "GHST";
+  const oneWire = val(b, "serialrx_halfduplex") === "ON";
+  const crsf = provider === "CRSF" || (ghost && oneWire);
   const telemetry = val(b, "crsf_telemetry") !== "OFF";
   return [
     {
       key: "crsf",
       ok: crsf,
-      title: N_("Приёмник по CRSF"),
-      hint: crsf
-        ? N_("ExpressLRS или Crossfire — запросы с пульта идут тем же проводом, что и стики.")
-        : N_("Настройка с пульта работает только с CRSF (ExpressLRS, Crossfire). С SBUS и IBUS обратного канала нет."),
+      title: N_("Приёмник по CRSF или GHST"),
+      hint: ghost
+        ? oneWire
+          ? N_("ImmersionRC Ghost — запросы и ответы идут тем же проводом, что и стики (на TX платы). Телеметрия — в режимах Normal, Race, Long Range, Race250.")
+          : N_("Ghost отвечает пульту только по одному проводу: сигнальный — на TX платы и serialrx_halfduplex = ON.")
+        : crsf
+          ? N_("ExpressLRS или Crossfire — запросы с пульта идут тем же проводом, что и стики.")
+          : N_("Настройка с пульта работает с CRSF (ExpressLRS, Crossfire) и GHST (Ghost). С SBUS и IBUS обратного канала нет."),
+      fix: ghost && !oneWire ? { name: "serialrx_halfduplex", value: "ON", label: N_("Один провод (полудуплекс)") } : undefined,
     },
     {
       key: "telemetry",
