@@ -5,7 +5,7 @@ import { radioReady, radioSetupSteps } from "./radioSetup";
 
 const rx = (provider: string, telemetry?: string, halfDuplex?: string) =>
   dumpedBoard([
-    param("serialrx_provider", { type: "enum", group: "receiver", scope: "master", options: ["IBUS", "SBUS", "CRSF", "GHST"], value: provider, default: "CRSF" }),
+    param("serialrx_provider", { type: "enum", group: "receiver", scope: "master", options: ["IBUS", "SBUS", "CRSF", "GHST", "FPORT"], value: provider, default: "CRSF" }),
     ...(telemetry ? [param("crsf_telemetry", { type: "enum", group: "receiver", scope: "master", options: ["OFF", "ON"], value: telemetry, default: "ON" })] : []),
     ...(halfDuplex ? [param("serialrx_halfduplex", { type: "enum", group: "receiver", scope: "master", options: ["OFF", "ON"], value: halfDuplex, default: "OFF" })] : []),
   ]);
@@ -38,5 +38,15 @@ describe("настройка с пульта (188)", () => {
     expect(two[0].fix).toMatchObject({ name: "serialrx_halfduplex", value: "ON" });
     expect(radioReady(rx("GHST", "ON", "ON"))).toBe(true);
     expect(radioSetupSteps(rx("GHST", "ON", "ON"))[0].fix).toBeUndefined();
+  });
+
+  it("FPort (115b): одним проводом — готово и без crsf_telemetry; двумя — кнопка полудуплекса", () => {
+    const one = radioSetupSteps(rx("FPORT", "OFF", "ON"));
+    expect(one[0].ok).toBe(true);
+    expect(one[1].ok).toBe(true);   // ответ у FPort идёт всегда
+    expect(radioReady(rx("FPORT", "OFF", "ON"))).toBe(true);
+    const two = radioSetupSteps(rx("FPORT", "ON", "OFF"));
+    expect(two[0].ok).toBe(false);
+    expect(two[0].fix).toMatchObject({ name: "serialrx_halfduplex", value: "ON" });
   });
 });

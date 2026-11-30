@@ -23,6 +23,11 @@ describe("rxWire", () => {
     expect(rxWire("CRSF", false, true).twoWires).toBe(false);
   });
 
+  it("SRXL2 (115b) — всегда один провод на TX, телеметрия тем же проводом", () => {
+    expect(rxWire("SRXL2", false, false)).toMatchObject({ pin: "TX", inverted: false, telemetry: true, twoWires: false });
+    expect(rxWire("SRXL2", false, false).hint).toBeUndefined();
+  });
+
   it("протоколу без ответа полудуплекс не нужен", () => {
     expect(rxWire("IBUS", false, true).hint).toMatch(/RX/);
     expect(rxWire("IBUS", false, false).hint).toBeUndefined();

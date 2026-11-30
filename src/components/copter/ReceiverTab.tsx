@@ -67,7 +67,7 @@ function ReceiverBody() {
   const mapOptions = MAPS.map((m) => ({ value: m, label: m.slice(0, 4) }));
   if (!MAPS.includes(map)) mapOptions.push({ value: "custom", label: map });
   // спутник Spektrum шлёт газ первым (TAER) — как в BF, порядок ставится картой
-  const spektrum = String(board.params["serialrx_provider"]?.value ?? "").startsWith("SPEK");
+  const spektrum = /^(SPEK|SRXL2)/.test(String(board.params["serialrx_provider"]?.value ?? ""));
 
   return (
     <div className="copter-grid">
@@ -94,6 +94,8 @@ function ReceiverBody() {
       <LinkCard />
 
       <RxWireCard />
+
+      <SpektrumBindCard />
 
       <RcSmoothingCard />
 
@@ -154,6 +156,48 @@ function RxWireCard() {
         <Seg value={value("serialrx_halfduplex")} options={onOff} onChange={(v) => !armed && void set("serialrx_halfduplex", v)} />
       </div>
       {w.hint && <p className="hint warn-text">{t(w.hint)}</p>}
+    </div>
+  );
+}
+
+/** 115b · Привязка Spektrum с полётника: спутнику — импульсы при включении питания, SRXL2 — команда. */
+function SpektrumBindCard() {
+  const board = useCopterBoard();
+  const set = useApp((s) => s.copterSet);
+  const { armed } = useCopterLink();
+  const provider = String(board.params["serialrx_provider"]?.value ?? "");
+  const bind = board.params["spektrum_sat_bind"];
+  if (!bind || !/^(SPEK|SRXL2)/.test(provider)) return null;   // прошивка до 115b или не Spektrum
+  const srxl2 = provider === "SRXL2";
+  const now = String(board.pending["spektrum_sat_bind"] ?? bind.value);
+  const options = srxl2
+    ? [
+        { value: "0", label: t("Нет") },
+        { value: "1", label: t("Привязать") },
+      ]
+    : [
+        { value: "0", label: t("Нет") },
+        { value: "9", label: "DSMX 11 мс" },
+        { value: "7", label: "DSMX 22 мс" },
+        { value: "5", label: "DSM2 11 мс" },
+        { value: "3", label: "DSM2 22 мс" },
+      ];
+  return (
+    <div className="card" data-card="spektrum-bind">
+      <h3>{t("Привязка Spektrum")}</h3>
+      <p className="sub">
+        {srxl2
+          ? t("Полётник сам переведёт приёмник SRXL2 в привязку при следующем запуске.")
+          : t("Полётник сам переведёт спутник в привязку импульсами по проводу данных — только при включении питания.")}
+      </p>
+      <Seg value={now === "0" || options.some((o) => o.value === now) ? now : "1"} options={options} onChange={(v) => !armed && void set("spektrum_sat_bind", v)} />
+      {now !== "0" && (
+        <p className="hint warn-text">
+          {srxl2
+            ? t("Сохраните, перезапустите плату и включите пульт в режиме привязки. После привязки настройка сама станет 0.")
+            : t("Сохраните и выключите питание полностью (батарею и USB), потом включите: спутник замигает — включите пульт в режиме привязки. После привязки настройка сама станет 0.")}
+        </p>
+      )}
     </div>
   );
 }

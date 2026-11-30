@@ -87,6 +87,7 @@ export const RECEIVERS: { id: string; title: string; desc: string }[] = [
   { id: "FPORT", title: "FPort", desc: N_("FrSky F.Port: R-XSR, RXSR, Archer — стики и телеметрия одним проводом") },
   { id: "SPEK2048", title: "Spektrum DSMX", desc: N_("Спутник Spektrum DSMX / DSM2 2048 (11 мс)") },
   { id: "SPEK1024", title: "Spektrum DSM2", desc: N_("Старый спутник Spektrum DSM2 1024 (22 мс)") },
+  { id: "SRXL2", title: "Spektrum SRXL2", desc: N_("Spektrum SPM4651T, SPM4650 и другие с SRXL2 — стики и телеметрия одним проводом") },
 ];
 
 export function receiverTitle(id: string): string {
@@ -98,8 +99,9 @@ export function receiverWiring(id: string, rx: string, tx: string): string {
   if (id === "SBUS") return t("Провод с выхода SBUS приёмника — на {rx}, питание 5 В. Инвертор не нужен: сигнал переворачивает сам UART платы.", { rx });
   if (id === "CRSF") return t("TX приёмника — на {rx}, RX приёмника — на {tx}, питание 5 В. Скорость 420000 — как у ExpressLRS по умолчанию.", { rx, tx });
   if (id === "GHST") return t("Сигнальный провод Ghost — на {tx} и serialrx_halfduplex = ON, питание 5 В: тем же проводом идут стики, телеметрия в пульт и настройка с пульта. Только стики — можно на {rx}.", { rx, tx });
-  if (id === "FPORT") return t("Провод F.Port приёмника — на {rx}, питание 5 В. Сигнал инвертированный, его переворачивает сам UART платы; телеметрия в пульт по F.Port — позже.", { rx });
-  if (id === "SPEK1024" || id === "SPEK2048") return t("Данные спутника — на {rx}, питание только 3.3 В (от 5 В спутник сгорит). Привязка — через основной приёмник Spektrum. Порядок каналов Spektrum — TAER: прошивка переставит сама.", { rx });
+  if (id === "FPORT") return t("Провод F.Port приёмника — на {rx}, питание 5 В. Сигнал инвертированный, его переворачивает сам UART платы. Телеметрия и настройка с пульта (Lua) — одним проводом на {tx} и serialrx_halfduplex = ON.", { rx, tx });
+  if (id === "SRXL2") return t("Сигнальный провод SRXL2 — на {tx} (прошивка сама включает один провод), питание 3.3 В у SPM4651T. Порядок каналов Spektrum — TAER. Привязка — кнопкой ниже.", { tx });
+  if (id === "SPEK1024" || id === "SPEK2048") return t("Данные спутника — на {rx}, питание только 3.3 В (от 5 В спутник сгорит). Привязка — через основной приёмник Spektrum или с полётника (spektrum_sat_bind). Порядок каналов Spektrum — TAER: прошивка переставит сама.", { rx });
   return t("Провод с разъёма iBUS приёмника (у FS-iA6B — «iBUS servo») — на {rx}, питание 5 В.", { rx });
 }
 
@@ -110,5 +112,6 @@ export function receiverSilentHint(id: string): string {
   if (id === "GHST") return t("Кадров от приёмника нет — проверьте сигнальный провод Ghost (на TX платы при serialrx_halfduplex = ON, иначе на RX) и питание; приёмник привязан к модулю (светодиод горит ровно).");
   if (id === "FPORT") return t("Кадров от приёмника нет — проверьте провод F.Port и питание; в приёмнике должна стоять прошивка FPort (не SBUS/SmartPort), а инвертированный выход — на RX платы.");
   if (id === "SPEK1024" || id === "SPEK2048") return t("Кадров от спутника нет — проверьте провод данных и питание 3.3 В; DSMX — SPEK2048, старый DSM2 22 мс — SPEK1024; спутник привязан (светодиод горит ровно).");
+  if (id === "SRXL2") return t("Кадров от приёмника нет — сигнальный провод SRXL2 должен идти на TX платы, приёмник — привязан к пульту (светодиод горит ровно); после смены протокола передёрните питание.");
   return t("Кадров от приёмника нет — проверьте провод iBUS и питание приёмника.");
 }

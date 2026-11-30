@@ -1,6 +1,7 @@
 // «Настройка с пульта» (188): PID, расходы, VTX из Lua-скриптов Betaflight на
 // EdgeTX — прошивка отвечает на их MSP через CRSF (plane: copter/CrsfMsp.h)
-// и GHST (115b, copter/GhstTelemetry.h: тот же провод, полудуплекс).
+// и GHST (115b, copter/GhstTelemetry.h: тот же провод, полудуплекс), FPort
+// (115b, copter/RxTelemetry.h FportMsp: кусками в окна телеметрии).
 // Здесь — что для этого должно быть на плате, по шагам.
 
 import { N_ } from "../i18n";
@@ -21,22 +22,28 @@ const val = (b: CopterBoard, name: string) => String(b.params[name]?.value ?? ""
 export function radioSetupSteps(b: CopterBoard): RadioStep[] {
   const provider = val(b, "serialrx_provider");
   const ghost = provider === "GHST";
+  const fport = provider === "FPORT";
   const oneWire = val(b, "serialrx_halfduplex") === "ON";
-  const crsf = provider === "CRSF" || (ghost && oneWire);
-  const telemetry = val(b, "crsf_telemetry") !== "OFF";
+  const crsf = provider === "CRSF" || ((ghost || fport) && oneWire);
+  // у FPort ответ идёт всегда, crsf_telemetry — только CRSF и GHST
+  const telemetry = fport || val(b, "crsf_telemetry") !== "OFF";
   return [
     {
       key: "crsf",
       ok: crsf,
-      title: N_("Приёмник по CRSF или GHST"),
+      title: N_("Приёмник по CRSF, GHST или FPort"),
       hint: ghost
         ? oneWire
           ? N_("ImmersionRC Ghost — запросы и ответы идут тем же проводом, что и стики (на TX платы). Телеметрия — в режимах Normal, Race, Long Range, Race250.")
           : N_("Ghost отвечает пульту только по одному проводу: сигнальный — на TX платы и serialrx_halfduplex = ON.")
-        : crsf
-          ? N_("ExpressLRS или Crossfire — запросы с пульта идут тем же проводом, что и стики.")
-          : N_("Настройка с пульта работает с CRSF (ExpressLRS, Crossfire) и GHST (Ghost). С SBUS и IBUS обратного канала нет."),
-      fix: ghost && !oneWire ? { name: "serialrx_halfduplex", value: "ON", label: N_("Один провод (полудуплекс)") } : undefined,
+        : fport
+          ? oneWire
+            ? N_("FrSky F.Port — запросы с пульта и ответы идут тем же проводом, что и стики (на TX платы), по 6 байт в окно телеметрии: страницы грузятся медленнее, чем по CRSF.")
+            : N_("F.Port отвечает пульту только по одному проводу: на TX платы и serialrx_halfduplex = ON.")
+          : crsf
+            ? N_("ExpressLRS или Crossfire — запросы с пульта идут тем же проводом, что и стики.")
+            : N_("Настройка с пульта работает с CRSF (ExpressLRS, Crossfire), GHST (Ghost) и FPort (FrSky). С SBUS и IBUS обратного канала нет."),
+      fix: (ghost || fport) && !oneWire ? { name: "serialrx_halfduplex", value: "ON", label: N_("Один провод (полудуплекс)") } : undefined,
     },
     {
       key: "telemetry",

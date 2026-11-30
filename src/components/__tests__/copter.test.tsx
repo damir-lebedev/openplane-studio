@@ -1642,4 +1642,30 @@ describe("провод приёмника (117)", () => {
     await act(async () => fireEvent.click(onButtons[1]));
     expect(sent).toContain("set serialrx_halfduplex ON");
   });
+
+  it("Spektrum (115b): карточка привязки — спутнику импульсы, SRXL2 — команда", async () => {
+    const withProvider = (value: string) =>
+      act(() =>
+        useApp.setState((st) => ({
+          copterBoard: dumpedBoard([
+            ...st.copterBoard.order.map((n) => st.copterBoard.params[n]).filter((p) => p.name !== "serialrx_provider" && p.name !== "spektrum_sat_bind"),
+            param("serialrx_provider", { type: "enum", group: "rx", scope: "master", options: ["IBUS", "SBUS", "CRSF", "GHST", "FPORT", "SPEK1024", "SPEK2048", "SRXL2"], value, default: "IBUS", from: "table" }),
+            param("spektrum_sat_bind", { type: "int", group: "rx", scope: "master", min: 0, max: 10, value: 0, default: 0, from: "table" }),
+          ]),
+        })),
+      );
+    render(<CopterView />);
+    tab("Приёмник");
+    expect(document.querySelector('[data-card="spektrum-bind"]')).toBeNull();   // FPort — не Spektrum
+    withProvider("SPEK2048");
+    let card = document.querySelector('[data-card="spektrum-bind"]') as HTMLElement;
+    expect(within(card).getByText(/импульсами/)).toBeTruthy();
+    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "DSMX 11 мс" })));
+    expect(sent).toContain("set spektrum_sat_bind 9");
+    expect(within(card).getByText(/выключите питание полностью/)).toBeTruthy();
+    withProvider("SRXL2");
+    card = document.querySelector('[data-card="spektrum-bind"]') as HTMLElement;
+    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Привязать" })));
+    expect(sent).toContain("set spektrum_sat_bind 1");
+  });
 });

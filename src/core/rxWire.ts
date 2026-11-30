@@ -20,10 +20,12 @@ export interface RxWire {
 
 const NATIVELY_INVERTED = new Set(["SBUS", "FPORT"]);
 /** протоколы, где плата отвечает приёмнику тем же UART */
-const REPLIES = new Set(["CRSF", "FPORT"]);
+const REPLIES = new Set(["CRSF", "FPORT", "SRXL2"]);
 
-export function rxWire(provider: string, invertedSetting: boolean, halfDuplex: boolean): RxWire {
+export function rxWire(provider: string, invertedSetting: boolean, halfDuplexSetting: boolean): RxWire {
   const p = provider.toUpperCase();
+  // SRXL2 — всегда один провод: прошивка включает полудуплекс сама (rc/RcReceiver.h)
+  const halfDuplex = halfDuplexSetting || p === "SRXL2";
   const inverted = NATIVELY_INVERTED.has(p) !== invertedSetting;
   const replies = REPLIES.has(p);
   const wire: RxWire = {
