@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+// P13: журнал пилота в «Ящике» — полёты из папок Ангара строкой, налёт по
+// бортам, повтор одного полёта в двух папках — одна строка, CSV, открытие.
+// Rust — фейк, журнал — настоящий (core/__fixtures__).
+
+// типов Node в проекте нет — как в blackbox.test.ts; в jsdom import.meta.url не file:, путь — от корня проекта
+// @ts-ignore
+import { readFileSync } from "node:fs";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const bytes = new Uint8Array(readFileSync("src/core/__fixtures__/copter_flight_head.bbl"));
+const calls: { name: string; args: unknown[] }[] = [];
+
+const projectFile = { path: "C:/Hangar/quad-7/blackbox/flight_001_1764600000.bbl", name: "flight_001_1764600000.bbl", bytes: bytes.length, modified: 2_000_000 };
+const commonFile = { path: "C:/OpenPlane/Blackbox/flight_001_1764500000.bbl", name: "flight_001_1764500000.bbl", bytes: bytes.length, modified: 1_000_000 };
+
+vi.mock("../../api", async (orig) => {
+  const real = await orig<typeof import("../../api")>();
+  const api = new Proxy(
+    {},
+    {
+      get: (_, prop: string) =>
+        (...args: unknown[]) => {
+          calls.push({ name: prop, args });
+          if (prop === "bbFiles") return Promise.resolve(args[0] === "quad-7" ? [projectFile, commonFile] : [commonFile]);
+          if (prop === "bbRead") return Promise.resolve(bytes.slice().buffer);
+          if (prop === "textExport") return Promise.resolve("C:/Downloads/logbook.csv");
+          return Promise.resolve(undefined);
+        },
+    },
+  );
+  return { ...real, api, inTauri: () => true };
+});
+
+const { useApp } = await import("../../store");
+const { Logbook } = await import("../blackbox/Logbook");
+const { blankCopter } = await import("../../core/copter");
+
+afterEach(() => {
+  cleanup();
+  calls.length = 0;
+  localStorage.clear();
+});
+
+describe("журнал пилота (P13)", () => {
+  it("полёт из двух папок — одна строка, борт по папке проекта, CSV и открытие", async () => {
+    const quad = { ...blankCopter(null, "Семёрка"), id: "quad-7" };
+    useApp.setState({ copters: [quad], planes: [] });
+    const open = vi.fn();
+    render(<Logbook onOpen={open} />);
+
+    await waitFor(() => expect(screen.getAllByText("Семёрка").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.queryByText(/осталось/)).toBeNull());
+    expect(screen.getByText("Налёт пилота")).toBeTruthy();
+    expect(document.querySelectorAll(".lb-row:not(.lb-head)")).toHaveLength(1);
+    // оба файла разобраны и легли в кэш — второй раз без разбора
+    expect(calls.filter((c) => c.name === "bbRead")).toHaveLength(2);
+    expect(Object.keys(JSON.parse(localStorage.getItem("openplane.logbook.v1") ?? "{}"))).toHaveLength(2);
+
+    fireEvent.click(screen.getByText("CSV"));
+    await waitFor(() => expect(calls.some((c) => c.name === "textExport")).toBe(true));
+    const [name, csv] = calls.find((c) => c.name === "textExport")!.args as [string, string];
+    expect(name).toMatch(/^openplane-logbook-\d{4}-\d\d-\d\d\.csv$/);
+    expect(csv.split("\n")[1]).toContain("Семёрка");
+
+    fireEvent.click(document.querySelector(".lb-row:not(.lb-head)")!);
+    expect(open).toHaveBeenCalledWith(projectFile.path, projectFile.name);
+
+    cleanup();
+    calls.length = 0;
+    render(<Logbook onOpen={open} />);
+    await waitFor(() => expect(screen.getAllByText("Семёрка").length).toBeGreaterThan(0));
+    expect(calls.filter((c) => c.name === "bbRead")).toHaveLength(0);
+  });
+});

@@ -24,13 +24,14 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, BoardFlights, errorText, inTauri, LogFile, onBlackboxProgress } from "../../api";
-import { decodeFlight, extractFlight, Flight, looksLikeRing, RingFlight, ringFlights, valueAt } from "../../core/blackbox";
+import { extractFlight, Flight, looksLikeRing, RingFlight, ringFlights, valueAt } from "../../core/blackbox";
 import { FLAG, NAV_FLAG, names } from "../../core/bbanalysis";
 import { addNote, EMPTY_LEARN, noteFromFlight } from "../../core/tips";
-import type { WorkerReply } from "../../core/bbworker";
 import { locale, t } from "../../i18n";
 import { useApp } from "../../store";
 import { useBb } from "./bbstore";
+import { decode } from "./decode";
+import { Logbook } from "./Logbook";
 import { formatTime } from "./draw";
 import { COLORS, COPTER_DEFAULT, COPTER_PANELS, customPanel, MODE_COLORS, PanelDef, PLANE_DEFAULT, PLANE_PANELS } from "./panels";
 import { SpectrumChart } from "./SpectrumChart";
@@ -40,34 +41,6 @@ import "../../blackbox.css";
 
 // three.js — отдельным файлом, только когда открыт журнал коптера (P51).
 const Attitude3D = lazy(() => import("./Attitude3D").then((m) => ({ default: m.Attitude3D })));
-
-// ---------------- разбор в фоне ----------------
-
-function decode(buffer: ArrayBuffer): Promise<Flight> {
-  return new Promise((resolve, reject) => {
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("../../core/bbworker.ts", import.meta.url), { type: "module" });
-    } catch {
-      resolve(decodeFlight(new Uint8Array(buffer)));
-      return;
-    }
-    worker.onmessage = (e: MessageEvent<WorkerReply>) => {
-      worker.terminate();
-      if ("error" in e.data) reject(new Error(e.data.error));
-      else resolve(e.data.flight);
-    };
-    worker.onerror = () => {
-      worker.terminate();
-      try {
-        resolve(decodeFlight(new Uint8Array(buffer)));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    worker.postMessage(buffer, [buffer]);
-  });
-}
 
 const fmtBytes = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} ${t("МБ")}` : `${Math.max(1, Math.round(b / 1024))} ${t("КБ")}`);
 const fmtDuration = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -166,6 +139,7 @@ export function Library({ onOpen }: { onOpen: (buffer: ArrayBuffer, label: strin
   };
 
   return (
+    <>
     <div className="bb-library">
       <div className="bb-lib-col">
         <div className="section-title">
@@ -268,6 +242,8 @@ export function Library({ onOpen }: { onOpen: (buffer: ArrayBuffer, label: strin
         )}
       </div>
     </div>
+    <Logbook onOpen={(path, name) => void openSaved({ path, name, bytes: 0, modified: 0 })} />
+    </>
   );
 }
 

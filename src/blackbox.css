@@ -610,3 +610,102 @@
   background: var(--accent);
   transition: width 0.2s;
 }
+
+/* журнал пилота и бортов (P13) */
+.bb-logbook {
+  margin-top: 16px;
+  background: linear-gradient(180deg, rgba(23, 35, 49, 0.9), rgba(18, 28, 39, 0.9));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.bb-logbook .section-title {
+  align-items: center;
+}
+.bb-logbook .lb-totals {
+  padding: 4px 0 10px;
+}
+.lb-crafts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.lb-craft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+}
+.lb-craft span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.lb-craft em.warn {
+  color: var(--warn);
+  font-style: normal;
+}
+.lb-craft:hover,
+.lb-craft.on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+.lb-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-x: auto;
+}
+.lb-row {
+  display: grid;
+  grid-template-columns: 150px minmax(120px, 1.4fr) 90px 80px 90px minmax(150px, 1.2fr) minmax(140px, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-width: 860px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.lb-row:hover {
+  border-color: var(--accent-line);
+  background: var(--panel-2);
+}
+.lb-row.lb-head {
+  background: none;
+  border-color: transparent;
+  color: var(--text-3);
+  font-size: 11.5px;
+  cursor: default;
+}
+.lb-row.lb-head svg {
+  vertical-align: -2px;
+}
+.lb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lb-events .badge {
+  font-style: normal;
+}
+.lb-row.lb-head:hover {
+  border-color: transparent;
+  background: none;
+}

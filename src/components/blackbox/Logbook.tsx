@@ -1,0 +1,245 @@
+// Журнал пилота и бортов (P13): все сохранённые полёты из Ангара — строкой
+// таблицы, налёт пилота и каждого борта, экспорт CSV. Разбор — в фоне по
+// одному файлу; готовые строки кэшируются в localStorage (ключ — путь,
+// размер и время файла), так что второй раз журнал открывается сразу.
+
+import { BookOpen, Download, MapPin, Mountain, Timer } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
+import { api, errorText, inTauri, LogFile } from "../../api";
+import { dedupe, entryFromFlight, fmtFlown, LogEntry, toCsv, totals } from "../../core/logbook";
+import { locale, t } from "../../i18n";
+import { useApp } from "../../store";
+import { decode } from "./decode";
+
+const CACHE = "openplane.logbook.v1";
+
+type Cache = Record<string, LogEntry>;
+
+function loadCache(): Cache {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE) ?? "{}") as Cache;
+  } catch {
+    return {};
+  }
+}
+
+function saveCache(c: Cache) {
+  try {
+    localStorage.setItem(CACHE, JSON.stringify(c));
+  } catch {
+    /* кэш — только ускорение */
+  }
+}
+
+const cacheKey = (f: LogFile) => `${f.path}|${f.bytes}|${f.modified}`;
+
+/** Папка проекта в Ангаре: …/<id>/blackbox/<файл> → id. */
+const projectOf = (path: string) => /[\\/]([\w-]+)[\\/]blackbox[\\/][^\\/]+$/i.exec(path)?.[1] ?? null;
+
+const units = () => ({ h: t("ч"), m: t("мин"), s: t("с") });
+
+export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => void }) {
+  const copters = useApp((s) => s.copters);
+  const planes = useApp((s) => s.planes);
+  const toast = useApp((s) => s.toast);
+  const names = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of [...copters, ...planes]) m.set(p.id, p.name);
+    return m;
+  }, [copters, planes]);
+  const ids = useMemo(() => [...names.keys()].sort().join(","), [names]);
+
+  const [files, setFiles] = useState<LogFile[] | null>(null);
+  const [entries, setEntries] = useState<LogEntry[]>([]);
+  const [pending, setPending] = useState(0);
+  const [craft, setCraft] = useState<string | null>(null);
+
+  // все папки: каждый борт Ангара и общая
+  useEffect(() => {
+    if (!inTauri()) return;
+    let alive = true;
+    const list = ids ? ids.split(",") : [];
+    void Promise.all([api.bbFiles(null), ...list.map((id) => api.bbFiles(id))]).then(
+      (lists) => {
+        if (!alive) return;
+        const byPath = new Map<string, LogFile>();
+        for (const l of lists) for (const f of l) byPath.set(f.path, f);
+        setFiles([...byPath.values()]);
+      },
+      () => alive && setFiles([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [ids]);
+
+  // строки: из кэша сразу, остальное — разбором по одному
+  useEffect(() => {
+    if (!files) return;
+    let alive = true;
+    const cache = loadCache();
+    const ready: LogEntry[] = [];
+    const todo: LogFile[] = [];
+    const next: Cache = {};
+    for (const f of files) {
+      const hit = cache[cacheKey(f)];
+      if (hit) {
+        ready.push(hit);
+        next[cacheKey(f)] = hit;
+      } else todo.push(f);
+    }
+    setEntries(ready);
+    setPending(todo.length);
+    saveCache(next); // удалённые файлы уходят из кэша
+    void (async () => {
+      for (const f of todo) {
+        if (!alive) return;
+        try {
+          const flight = await decode(await api.bbRead(f.path));
+          if (!Object.keys(flight.series).length) throw new Error("empty");
+          const id = projectOf(f.path);
+          const e = entryFromFlight(flight, { path: f.path, name: f.name, modified: f.modified }, (id && names.get(id)) || "");
+          next[cacheKey(f)] = e;
+          saveCache(next);
+          if (alive) setEntries((list) => [...list, e]);
+        } catch {
+          /* битый или пустой журнал — в журнал пилота не идёт */
+        }
+        if (alive) setPending((n) => n - 1);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [files, names]);
+
+  const all = useMemo(() => dedupe(entries), [entries]);
+  const sum = useMemo(() => totals(all), [all]);
+  const shown = craft ? all.filter((e) => e.craft === craft) : all;
+
+  const exportCsv = async () => {
+    try {
+      const path = await api.textExport(`openplane-logbook-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(shown));
+      toast("ok", t("Сохранено: {path}", { path }));
+    } catch (e) {
+      toast("err", errorText(e));
+    }
+  };
+
+  if (!inTauri()) return null;
+  const fmtDate = (ms: number) =>
+    new Date(ms).toLocaleString(locale(), {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+  return (
+    <div className="bb-logbook">
+      <div className="section-title">
+        <BookOpen size={14} /> {t("Журнал полётов")}
+        {pending > 0 && <small>{t("разбираю журналы: осталось {n}", { n: pending })}</small>}
+        <span className="grow" />
+        {shown.length > 0 && (
+          <button className="btn small" onClick={() => void exportCsv()} title={t("Таблица для Excel / LibreOffice — в «Загрузки»")}>
+            <Download size={13} /> CSV
+          </button>
+        )}
+      </div>
+      {!all.length && !pending && <p className="hint">{t("Здесь будет журнал: каждый скачанный с платы полёт — строкой, налёт пилота и каждого борта.")}</p>}
+      {all.length > 0 && (
+        <>
+          <div className="bb-chips lb-totals">
+            <div className="bb-chip">
+              <span>{t("Налёт пилота")}</span>
+              <b>{fmtFlown(sum.armedS, units())}</b>
+            </div>
+            <div className="bb-chip">
+              <span>{t("Полётов")}</span>
+              <b>{sum.flights}</b>
+            </div>
+            <div className="bb-chip">
+              <span>{t("Самый долгий")}</span>
+              <b>{fmtFlown(sum.longestS, units())}</b>
+            </div>
+            {sum.maxDistM !== null && (
+              <div className="bb-chip">
+                <span>{t("Дальше всего")}</span>
+                <b>{sum.maxDistM >= 1000 ? `${(sum.maxDistM / 1000).toFixed(2)} ${t("км")}` : `${sum.maxDistM.toFixed(0)} ${t("м")}`}</b>
+              </div>
+            )}
+          </div>
+          <div className="lb-crafts">
+            <button className={`lb-craft ${craft === null ? "on" : ""}`} onClick={() => setCraft(null)}>
+              <b>{t("Все борта")}</b>
+              <span>{fmtFlown(sum.armedS, units())}</span>
+            </button>
+            {sum.crafts.map((c) => (
+              <button key={c.craft} className={`lb-craft ${craft === c.craft ? "on" : ""}`} onClick={() => setCraft(craft === c.craft ? null : c.craft)}>
+                <b>{c.craft}</b>
+                <span>
+                  {fmtFlown(c.armedS, units())} · {t("полётов {n}", { n: c.flights })}
+                  {c.events > 0 && <em className="warn"> · {t("событий {n}", { n: c.events })}</em>}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="lb-table">
+            <div className="lb-row lb-head">
+              <span>{t("Дата")}</span>
+              <span>{t("Борт")}</span>
+              <span>
+                <Timer size={12} /> {t("В воздухе")}
+              </span>
+              <span>
+                <Mountain size={12} /> {t("Высота")}
+              </span>
+              <span>
+                <MapPin size={12} /> {t("Удаление")}
+              </span>
+              <span>{t("Батарея")}</span>
+              <span>{t("События")}</span>
+            </div>
+            {shown.map((e) => (
+              <button key={e.key} className="lb-row" onClick={() => onOpen(e.path, e.file)} title={e.file}>
+                <span>
+                  {fmtDate(e.date)}
+                  {e.dateSource === "file" && (
+                    <small className="muted" title={t("На борту не было GPS-времени: дата — когда файл сохранён на ПК")}>
+                      {" "}
+                      ≈
+                    </small>
+                  )}
+                </span>
+                <span className="lb-name">
+                  {e.craft} <small className="muted">#{e.number}</small>
+                </span>
+                <span>{fmtFlown(e.armedS, units())}</span>
+                <span>{e.maxAltM === null ? "—" : `${e.maxAltM.toFixed(0)} ${t("м")}`}</span>
+                <span>
+                  {e.maxDistM === null ? "—" : e.maxDistM >= 1000 ? `${(e.maxDistM / 1000).toFixed(2)} ${t("км")}` : `${e.maxDistM.toFixed(0)} ${t("м")}`}
+                </span>
+                <span>
+                  {e.mah ? `${e.mah.toFixed(0)} ${t("мА·ч")}` : "—"}
+                  {e.minVolts !== null && e.cells ? (
+                    <small className="muted">
+                      {" "}
+                      · {(e.minVolts / e.cells).toFixed(2)} {t("В/банка")}
+                    </small>
+                  ) : null}
+                </span>
+                <span className="lb-events">
+                  {e.failsafe > 0 && <i className="badge err">FAILSAFE{e.failsafe > 1 ? ` ×${e.failsafe}` : ""}</i>}
+                  {e.rescue > 0 && <i className="badge warn">RESCUE{e.rescue > 1 ? ` ×${e.rescue}` : ""}</i>}
+                  {e.crash > 0 && <i className="badge err">{t("авария")}</i>}
+                  {e.overload > 0 && <i className="badge warn">{t("перегрузка")}</i>}
+                  {!e.failsafe && !e.rescue && !e.crash && !e.overload && <span className="muted">—</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
