@@ -1,13 +1,15 @@
 // Журнал пилота и бортов (P13): все сохранённые полёты из Ангара — строкой
-// таблицы, налёт пилота и каждого борта, экспорт CSV. Разбор — в фоне по
+// таблицы, налёт пилота и каждого борта, экспорт CSV и печать / PDF (P13b,
+// страница — core/logbookPrint.ts, открывается в браузере). Разбор — в фоне по
 // одному файлу; готовые строки кэшируются в localStorage (ключ — путь,
 // размер и время файла), так что второй раз журнал открывается сразу.
 
-import { BookOpen, Download, MapPin, Mountain, Timer } from "lucide-react";
+import { BookOpen, Download, MapPin, Mountain, Printer, Timer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { api, errorText, inTauri, LogFile } from "../../api";
 import { dedupe, entryFromFlight, fmtFlown, LogEntry, toCsv, totals } from "../../core/logbook";
+import { fmtDist, logbookHtml } from "../../core/logbookPrint";
 import { locale, t } from "../../i18n";
 import { useApp } from "../../store";
 import { decode } from "./decode";
@@ -127,6 +129,16 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
     }
   };
 
+  const exportPdf = async () => {
+    try {
+      const title = craft ?? t("Все борта");
+      const path = await api.printExport(`openplane-logbook-${new Date().toISOString().slice(0, 10)}.html`, logbookHtml(shown, title));
+      toast("ok", t("Журнал открыт в браузере: печать или «Сохранить как PDF». Файл: {path}", { path }));
+    } catch (e) {
+      toast("err", errorText(e));
+    }
+  };
+
   if (!inTauri()) return null;
   const fmtDate = (ms: number) =>
     new Date(ms).toLocaleString(locale(), {
@@ -143,6 +155,11 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
         {shown.length > 0 && (
           <button className="btn small" onClick={() => void exportCsv()} title={t("Таблица для Excel / LibreOffice — в «Загрузки»")}>
             <Download size={13} /> CSV
+          </button>
+        )}
+        {shown.length > 0 && (
+          <button className="btn small" onClick={() => void exportPdf()} title={t("Страница журнала для печати — откроется в браузере, там «Сохранить как PDF»")}>
+            <Printer size={13} /> PDF
           </button>
         )}
       </div>
@@ -165,7 +182,7 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
             {sum.maxDistM !== null && (
               <div className="bb-chip">
                 <span>{t("Дальше всего")}</span>
-                <b>{sum.maxDistM >= 1000 ? `${(sum.maxDistM / 1000).toFixed(2)} ${t("км")}` : `${sum.maxDistM.toFixed(0)} ${t("м")}`}</b>
+                <b>{fmtDist(sum.maxDistM)}</b>
               </div>
             )}
           </div>
@@ -216,9 +233,7 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                 </span>
                 <span>{fmtFlown(e.armedS, units())}</span>
                 <span>{e.maxAltM === null ? "—" : `${e.maxAltM.toFixed(0)} ${t("м")}`}</span>
-                <span>
-                  {e.maxDistM === null ? "—" : e.maxDistM >= 1000 ? `${(e.maxDistM / 1000).toFixed(2)} ${t("км")}` : `${e.maxDistM.toFixed(0)} ${t("м")}`}
-                </span>
+                <span>{fmtDist(e.maxDistM)}</span>
                 <span>
                   {e.mah ? `${e.mah.toFixed(0)} ${t("мА·ч")}` : "—"}
                   {e.minVolts !== null && e.cells ? (

@@ -3358,5 +3358,13 @@
   "полётов {n}": "{n} flights",
   "разбираю журналы: осталось {n}": "reading logs: {n} left",
   "событий {n}": "{n} events",
-  "ч": "h"
+  "ч": "h",
+  "Журнал открыт в браузере: печать или «Сохранить как PDF». Файл: {path}": "Logbook opened in the browser: print it or choose “Save as PDF”. File: {path}",
+  "Налёт": "Flight time",
+  "Налёт по бортам": "Flight time by craft",
+  "Пилот": "Pilot",
+  "Подпись": "Signature",
+  "Последний полёт": "Last flight",
+  "Страница журнала для печати — откроется в браузере, там «Сохранить как PDF»": "Printable logbook page — opens in the browser, where you can “Save as PDF”",
+  "напечатано {date}": "printed {date}"
 }

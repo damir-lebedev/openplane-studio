@@ -243,6 +243,21 @@ async fn text_export(name: String, text: String) -> Res<String> {
     .await
 }
 
+/// Страница для печати (журнал пилота) — в «Загрузки» и сразу в браузер: там
+/// диалог печати, «Сохранить как PDF».
+#[tauri::command]
+async fn print_export(name: String, html: String) -> Res<String> {
+    if !firmware::file_name_ok(&name, ".html") {
+        return Err(format!("имя файла «{name}» не подходит"));
+    }
+    blocking(move || {
+        let out = firmware::export_text(&name, &html, None)?;
+        firmware::open_file(Path::new(&out))?;
+        Ok(out)
+    })
+    .await
+}
+
 /// Текстовый файл платы (дамп CLI Betaflight, .txt) — для переноса настроек.
 #[tauri::command]
 fn text_read(path: String) -> Res<String> {
@@ -579,6 +594,7 @@ pub fn run() {
             path_exists,
             text_read,
             text_export,
+            print_export,
             devices_list,
             board_identity,
             board_bootloader,

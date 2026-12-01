@@ -451,6 +451,8 @@ export const api = {
   textRead: (path: string) => invoke<string>("text_read", { path }),
   /** текст в «Загрузки»/<name>.txt (занято — «name (2).txt»); путь файла */
   textExport: (name: string, text: string) => invoke<string>("text_export", { name, text }),
+  /** страница .html в «Загрузки» и в браузер — печать и PDF; возвращает путь */
+  printExport: (name: string, html: string) => invoke<string>("print_export", { name, html }),
   devicesList: () => invoke<Device[]>("devices_list"),
   boardIdentity: (port: string, stm32: boolean) => invoke<Identity | null>("board_identity", { port, stm32 }),
   boardBootloader: (port: string) => invoke<void>("board_bootloader", { port }),

@@ -257,22 +257,26 @@ pub fn file_name_ok(name: &str, ext: &str) -> bool {
         && name != ".."
 }
 
-/// Текст CLI (diff all / dump) в «Загрузки»/<name>.txt — чтобы залить в другой
-/// полётник; файл с таким именем есть — «<name> (2).txt» и дальше, старый не трогаем.
+/// Расширения текстовых файлов, которые приложение сохраняет в «Загрузки»:
+/// CLI (.txt), таблица журнала (.csv), страница для печати в PDF (.html).
+const TEXT_EXTS: [&str; 3] = [".txt", ".csv", ".html"];
+
+/// Текст CLI (diff all / dump), CSV или страница для печати — в «Загрузки»/<name>;
+/// файл с таким именем есть — «<name> (2).txt» и дальше, старый не трогаем.
 pub fn export_text(name: &str, text: &str, dest: Option<&Path>) -> Res<String> {
-    if !file_name_ok(name, ".txt") {
+    let Some(ext) = TEXT_EXTS.iter().copied().find(|e| file_name_ok(name, e)) else {
         return Err(format!("имя файла «{name}» не подходит"));
-    }
+    };
     let target_dir = match dest {
         Some(d) => d.to_path_buf(),
         None => downloads_dir().ok_or_else(|| "нет папки «Загрузки»".to_string())?,
     };
     fs::create_dir_all(&target_dir).map_err(err("папка для файла"))?;
-    let stem = &name[..name.len() - 4];
+    let stem = &name[..name.len() - ext.len()];
     let mut out = target_dir.join(name);
     let mut n = 2;
     while out.exists() {
-        out = target_dir.join(format!("{stem} ({n}).txt"));
+        out = target_dir.join(format!("{stem} ({n}){ext}"));
         n += 1;
     }
     fs::write(&out, text).map_err(err("запись файла"))?;
@@ -327,6 +331,23 @@ pub fn reveal(path: &Path) -> Res<()> {
     Ok(())
 }
 
+/// Открыть свой только что сохранённый файл программой по умолчанию (страница .html —
+/// в браузере: там печать и «Сохранить как PDF»).
+pub fn open_file(path: &Path) -> Res<()> {
+    let mut cmd = if cfg!(windows) {
+        let mut c = command("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else if cfg!(target_os = "macos") {
+        command("open")
+    } else {
+        command("xdg-open")
+    };
+    cmd.arg(path);
+    cmd.spawn().map_err(err("браузер"))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod export_tests {
     use super::*;
@@ -354,6 +375,13 @@ mod export_tests {
         assert!(a.ends_with("diff.txt") && b.ends_with("diff (2).txt"));
         assert_eq!(fs::read_to_string(&a).unwrap(), "set a = 1\n");
         assert!(export_text("x/../y.txt", "", Some(&dest)).is_err());
+        // журнал пилота: таблица и страница для печати, повтор — «(2)» с тем же расширением
+        let c = export_text("logbook.csv", "a,b\n", Some(&dest)).unwrap();
+        let c2 = export_text("logbook.csv", "a,b\n", Some(&dest)).unwrap();
+        assert!(c.ends_with("logbook.csv") && c2.ends_with("logbook (2).csv"));
+        assert!(export_text("logbook.html", "<p>", Some(&dest)).unwrap().ends_with("logbook.html"));
+        assert!(export_text("run.exe", "", Some(&dest)).is_err());
+        assert!(export_text(".csv", "", Some(&dest)).is_err());
         let _ = fs::remove_dir_all(&dest);
     }
 

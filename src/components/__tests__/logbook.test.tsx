@@ -26,6 +26,7 @@ vi.mock("../../api", async (orig) => {
           if (prop === "bbFiles") return Promise.resolve(args[0] === "quad-7" ? [projectFile, commonFile] : [commonFile]);
           if (prop === "bbRead") return Promise.resolve(bytes.slice().buffer);
           if (prop === "textExport") return Promise.resolve("C:/Downloads/logbook.csv");
+          if (prop === "printExport") return Promise.resolve("C:/Downloads/logbook.html");
           return Promise.resolve(undefined);
         },
     },
@@ -63,6 +64,14 @@ describe("журнал пилота (P13)", () => {
     const [name, csv] = calls.find((c) => c.name === "textExport")!.args as [string, string];
     expect(name).toMatch(/^openplane-logbook-\d{4}-\d\d-\d\d\.csv$/);
     expect(csv.split("\n")[1]).toContain("Семёрка");
+
+    // P13b: страница для печати / PDF — в браузер
+    fireEvent.click(screen.getByText("PDF"));
+    await waitFor(() => expect(calls.some((c) => c.name === "printExport")).toBe(true));
+    const [page, html] = calls.find((c) => c.name === "printExport")!.args as [string, string];
+    expect(page).toMatch(/^openplane-logbook-\d{4}-\d\d-\d\d\.html$/);
+    expect(html).toContain("Семёрка");
+    expect(html).toContain("Все борта");
 
     fireEvent.click(document.querySelector(".lb-row:not(.lb-head)")!);
     expect(open).toHaveBeenCalledWith(projectFile.path, projectFile.name);
