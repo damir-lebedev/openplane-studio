@@ -3,7 +3,11 @@
 // прислала бы прошивка (@live), вызовы Rust подменены. Проверяется то, что
 // видит и нажимает пилот.
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+// @ts-ignore — типов node в проекте нет, тест идёт в vitest
+import { readFileSync } from "node:fs";
+// @ts-ignore
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveFrame } from "../../api";
@@ -22,6 +26,11 @@ vi.mock("../../api", async (orig) => {
       get: (_, prop: string) =>
         (...args: unknown[]) => {
           if (prop === "linkCommand" || prop === "linkSend") sent.push(String(args[0]));
+          if (prop === "bbDownload") return Promise.resolve("flight3.bbl");
+          if (prop === "bbRead") {
+            const b = readFileSync(resolve("src/core/__fixtures__/copter_flight_head.bbl"));
+            return Promise.resolve(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+          }
           return Promise.resolve(lists.has(prop) ? [] : undefined);
         },
     },
@@ -192,6 +201,64 @@ describe("мастер наладки на фейковой плате", () => {
     useApp.setState({ planes: [p], currentId: p.id });
     render(<SetupStep />);
     expect(screen.queryByText("Огни")).toBeNull();
+  });
+
+  it("GPS: стадии фикса, точка на плане, «GPS готов» — только при 3D и точности", () => {
+    useApp.setState({ planes: [{ ...plane(), sensors: { ...plane().sensors, gps: "SENSOR_GPS_UBLOX_M10" } }] });
+    render(<SetupStep />);
+    live({ gps: "ok", fix: 0, sats: 4 });
+    open("GPS");
+    expect(screen.getByText("ищет спутники (4)")).toBeTruthy();
+    expect((screen.getByText("GPS готов").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    live({ gps: "ok", fix: 3, sats: 11, pos: [55.7558123, 37.6173456, 1.5], t: 2 });
+    expect(screen.getAllByText("фикс 3D, спутников 11")).toHaveLength(2); // в заголовке карточки и внутри
+    expect(screen.getByText("55.7558123, 37.6173456")).toBeTruthy();
+    fireEvent.click(screen.getByText("GPS готов"));
+    expect(plane().setup?.gps?.note).toBe("3D, спутников 11");
+  });
+
+  it("MAVLink: плата шлёт HEARTBEAT, станция ответила — можно отметить", () => {
+    render(<SetupStep />);
+    open("Телеметрия MAVLink");
+    live({ t: 1000, mav: [3, 0, 0] });
+    live({ t: 2100, mav: [4, 0, 0] });
+    expect(screen.getByText(/Плата шлёт HEARTBEAT раз в секунду/)).toBeTruthy();
+    expect((screen.getByText("Станция видит борт").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    live({ t: 3100, mav: [5, 12, 1] });
+    expect(screen.getByText(/Станция на связи/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Станция видит борт"));
+    expect(plane().setup?.mavlink).toBeTruthy();
+  });
+
+  it("чёрный ящик: bb rec 10 → пишет → дописал → читаем с платы и разбираем", async () => {
+    render(<SetupStep />);
+    live({ bb: "idle" });
+    open("Чёрный ящик");
+    fireEvent.click(screen.getByText("Записать 10 с и прочитать"));
+    expect(sent).toContain("bb rec 10");
+    live({ bb: "rec", bbn: 3, t: 2 });
+    expect(screen.getByText(/Пишет полёт #3: осталось/)).toBeTruthy();
+    live({ bb: "idle", t: 3 });
+    await waitFor(() => expect(screen.getByText(/^Полёт #3: /)).toBeTruthy());
+  });
+
+  it("чёрный ящик без SD — сказано словами", () => {
+    render(<SetupStep />);
+    live({ bb: "off" });
+    open("Чёрный ящик");
+    fireEvent.click(screen.getByText("Записать 10 с и прочитать"));
+    live({ bb: "off", t: 2 });
+    expect(screen.getByText(/нет SD-карты или файла журнала/)).toBeTruthy();
+  });
+
+  it("режимы: тумблер включил STABILIZE, наклон при стиках в центре — рули ответили", () => {
+    render(<SetupStep />);
+    open("Режимы на столе");
+    live({ mode: "MANUAL", t: 2 });
+    live({ mode: "STABILIZE", t: 3 });
+    expect(screen.getByText("наклоните — стики в центре")).toBeTruthy();
+    live({ mode: "STABILIZE", t: 4, att: [15, 0, 0], out: [1400, 1600, 1500, 1500, 1000, 1500, 1500] });
+    expect(screen.getByText("рули отвечают наклону")).toBeTruthy();
   });
 
   it("потеря связи: пульт выключили — плата увидела — включили — пройдено", () => {

@@ -194,6 +194,13 @@ export interface LiveFrame {
   bst?: "OK" | "WARN" | "CRIT";
   /** идёт проверка пищалки ("beep test") */
   beep?: boolean;
+  /** GPS при фиксе 2D/3D: широта, долгота, точность по горизонтали, м */
+  pos?: [number, number, number];
+  /** MAVLink на TELEM: HEARTBEAT ушло, кадров принято, станция на связи (1) */
+  mav?: [number, number, number];
+  /** чёрный ящик: нет носителя / ждёт / пишет / дописывает; номер записываемого полёта */
+  bb?: "off" | "idle" | "rec" | "stop";
+  bbn?: number;
   hz: number;
 }
 

@@ -16,6 +16,7 @@ import { BatteryCheck } from "./BatteryCheck";
 import { CompassCheck, GroundCheck, MountCheck } from "./CalibrationChecks";
 import { CheckCard, CheckState, useBoardIdentity, useFirmwareMatch, when } from "./common";
 import { FailsafeCheck } from "./FailsafeCheck";
+import { BlackBoxProbe, GpsCheck, MavlinkCheck, ModesCheck } from "./FieldChecks";
 import { LightsCheck } from "./LightsCheck";
 import { PyroCheck } from "./PyroCheck";
 import { BenchCard, MotorCheck } from "./MotorCheck";
@@ -157,6 +158,7 @@ export function SetupStep() {
   const sensors = useSensorsState();
   const [open, setOpen] = useState<SetupCheckId | null>(null);
   const hasMag = !isNone(plane.sensors.mag);
+  const hasGps = !isNone(plane.sensors.gps);
   const manifest = useApp((s) => s.manifest);
   const hasLight = !!(manifest && findBoard(manifest, plane.board)?.outputs.light);
   const hasPyro = !!(manifest && findBoard(manifest, plane.board)?.outputs.pyro);
@@ -223,6 +225,20 @@ export function SetupStep() {
         (live?.vb !== undefined && live.vb >= 2 ?t("{v} В — сверить с мультиметром", { v: live.vb.toFixed(2) }) : t("мультиметр и три писка")),
       body: <BatteryCheck />,
     },
+    ...(hasGps
+      ? [
+          {
+            id: "gps" as const,
+            title: t("GPS"),
+            state: fromRecord("gps"),
+            summary: done("gps") ?? (live?.fix && live.fix >= 2 ? t("фикс {f}D, спутников {n}", { f: live.fix, n: live.sats ?? 0 }) : t("на улице: фикс и спутники")),
+            body: <GpsCheck />,
+          },
+        ]
+      : []),
+    { id: "mavlink", title: t("Телеметрия MAVLink"), state: fromRecord("mavlink"), summary: done("mavlink") ?? (live?.mav?.[2] ? t("станция на связи") : t("радиомодем и наземная станция")), body: <MavlinkCheck /> },
+    { id: "blackbox", title: t("Чёрный ящик"), state: fromRecord("blackbox"), summary: done("blackbox") ?? (live?.bb === "off" ? t("нет SD-карты") : t("записать 10 с и прочитать")), body: <BlackBoxProbe /> },
+    { id: "modes", title: t("Режимы на столе"), state: fromRecord("modes"), summary: done("modes") ?? t("тумблер → режим → рули отвечают"), body: <ModesCheck /> },
     { id: "motor", title: t("Мотор"), state: fromRecord("motor"), summary: done("motor") ?? t("винт снят!"), body: <MotorCheck /> },
     ...(hasLight
       ? [{ id: "lights" as const, title: t("Огни"), state: fromRecord("lights"), summary: done("lights") ?? t("лампа на LIGHT: яркость и строб"), body: <LightsCheck /> }]
