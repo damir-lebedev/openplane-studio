@@ -20,7 +20,7 @@ import { NeedBoard, ParamRow, useCopterBoard, useCopterLink, useCopterLive } fro
 import { FrameDiagram } from "./MotorsTab";
 
 const TURTLE_MODE = 35;
-const FPV_MIX_MODE = 32;
+const FPV_MIX_NAME = "FPV ANGLE MIX";   // номер 30 (старые прошивки OpenPlane — 32)
 const USER_MODES = [40, 41, 42, 43];
 
 const MODE_HINTS: Record<number, string> = {
@@ -29,7 +29,10 @@ const MODE_HINTS: Record<number, string> = {
   2: N_("как ANGLE у центра, у края стика — флипы"),
   6: N_("«от себя» — всегда туда, куда смотрел нос при ARM, как бы коптер ни повернулся (не в ACRO)"),
   7: N_("запомнить нынешний курс для HEADFREE"),
-  32: N_("камера наклонена: крен и рысканье — вокруг осей камеры, разворот в кадре не заваливает горизонт (ACRO и HORIZON)"),
+  30: N_("камера наклонена: крен и рысканье — вокруг осей камеры, разворот в кадре не заваливает горизонт (ACRO и HORIZON)"),
+  32: N_("кнопка Wi-Fi камеры RunCam (по UART, без ARM) — вкладка «Видео»"),
+  33: N_("кнопка питания камеры RunCam: запись — включить и выключить, работает и с ARM"),
+  34: N_("смена режима камеры RunCam (видео, фото, меню; без ARM)"),
   40: N_("ножка PINIO платы (камера, 12 В, пищалка) — какая, внизу вкладки"),
   41: N_("ножка PINIO платы (камера, 12 В, пищалка) — какая, внизу вкладки"),
   42: N_("ножка PINIO платы (камера, 12 В, пищалка) — какая, внизу вкладки"),
@@ -106,12 +109,12 @@ function ModesBody() {
             <div className="mode-head">
               <div>
                 <h3>{name}</h3>
-                {MODE_HINTS[id] && <div className="hint">{t(MODE_HINTS[id])}</div>}
+                {MODE_HINTS[name === FPV_MIX_NAME ? 30 : id] && <div className="hint">{t(MODE_HINTS[name === FPV_MIX_NAME ? 30 : id])}</div>}
               </div>
               <span className={`pill${active.has(id) ? " ok" : ""}`}>{active.has(id) ? t("включён") : t("выключен")}</span>
             </div>
             {id === TURTLE_MODE && <TurtlePreview />}
-            {id === FPV_MIX_MODE && <FpvMixPreview />}
+            {name === FPV_MIX_NAME && <FpvMixPreview />}
             {ranges.length === 0 && <p className="hint">{t("Не на тумблере.")}</p>}
             {ranges.map((r) => (
               <RangeRow key={r[0]} row={r} auxCount={auxCount} us={live?.ch[r[2] + 4]} disabled={armed} onChange={(n) => void write(n)} onRemove={() => void remove(r[0])} />

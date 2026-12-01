@@ -4098,3 +4098,77 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* 156 · камера на вкладке «Видео» */
+.camera-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.camera-grid h4 {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.camera-scale {
+  width: 100%;
+  max-width: 420px;
+  display: block;
+  margin: 4px 0 8px;
+}
+.camera-scale .axis,
+.camera-scale line {
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+}
+.camera-scale text {
+  fill: var(--text-2);
+  font-size: 8px;
+}
+.camera-scale .tick {
+  fill: var(--text-3);
+  font-size: 7px;
+}
+.camera-scale .on line {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.camera-scale .on text {
+  fill: var(--accent);
+}
+.camera-gestures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.camera-gestures figure {
+  margin: 0;
+  width: 86px;
+  text-align: center;
+}
+.camera-gestures svg {
+  width: 86px;
+  height: 40px;
+}
+.camera-gestures figcaption {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.camera-gestures .gate {
+  fill: var(--panel-3);
+  stroke: var(--line-2);
+}
+.camera-gestures .knob {
+  fill: var(--accent);
+}
+.camera-gestures .arrows {
+  stroke: var(--accent-line);
+  stroke-width: 1.5;
+}
+@media (max-width: 900px) {
+  .camera-grid {
+    grid-template-columns: 1fr;
+  }
+}

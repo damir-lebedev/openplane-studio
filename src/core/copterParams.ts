@@ -6,6 +6,7 @@
 
 import { AdjRow, parseAdj } from "./adjustments";
 import { applyFence, FenceZone } from "./geozones";
+import { type CameraState, parseCameraMsg } from "./camera";
 import { LedState, parseLedMsg } from "./ledStrip";
 import { N_ } from "../i18n";
 
@@ -134,6 +135,8 @@ export interface CopterBoard {
   adj: AdjRow[];
   /** LED-лента (ответ "@led", core/ledStrip.ts); null — прошивка без ленты */
   led: LedState | null;
+  /** камера (ответ "@camera", core/camera.ts); null — не спрашивали */
+  camera?: CameraState | null;
 }
 
 export function emptyBoard(): CopterBoard {
@@ -159,6 +162,11 @@ export function applyMessage(b: CopterBoard, kind: string, data: unknown, now = 
       return { ...b, adj: parseAdj(data), unsaved: b.loading ? b.unsaved : true };
     case "led":
       return { ...b, led: parseLedMsg(data), unsaved: b.loading ? b.unsaved : true };
+    case "camera": {
+      const errors = { ...b.errors };
+      delete errors.camera;
+      return { ...b, camera: parseCameraMsg(data), errors };
+    }
     case "fence":
       return { ...b, fence: applyFence(b.fence, data as FenceZone), unsaved: b.loading ? b.unsaved : true };
     case "modes":

@@ -10,12 +10,14 @@ import { VTX_BANDS, vtxFrequency } from "../../core/copter";
 import { CopterParam, CopterTab, num, tabParams, yawSpinThreshold } from "../../core/copterParams";
 import { batteryPlan, capacityBar, CellScale, cellScale, CellZone, scalePos } from "../../core/battery";
 import { BOARD_ALIGN_PARAMS } from "../../core/imuAlign";
+import { CAMERA_PARAMS } from "../../core/camera";
 import { OVERLOAD_TEXT } from "../../core/parts";
 import { isGeofenceParam } from "../../core/geofence";
 import { isTrainingParam } from "../../core/training";
 import { N_, t } from "../../i18n";
 import { useApp } from "../../store";
 import { NeedBoard, ParamList, shown, useCopterBoard, useCopterLink, useCopterLive } from "./common";
+import { CameraCards } from "./CameraCard";
 import { FailsafeDrillCard } from "./FailsafeDrill";
 import { FindLostCard } from "./FindLost";
 import { GeofenceCard } from "./GeofenceCard";
@@ -342,7 +344,8 @@ function VtxBody() {
           </div>
         )}
       </div>
-      <ParamList title={t("Настройки")} params={tabParams(board, "vtx")} />
+      <ParamList title={t("Настройки")} params={tabParams(board, "vtx", CAMERA_PARAMS)} />
+      <CameraCards />
     </div>
   );
 }

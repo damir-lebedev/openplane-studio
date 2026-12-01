@@ -8,7 +8,7 @@
 import { N_ } from "../i18n";
 import type { CopterBoard } from "./copterParams";
 
-export const PORT_ROLES = ["rx", "gps", "msp", "esc", "vtx", "tlm"] as const;
+export const PORT_ROLES = ["rx", "gps", "msp", "esc", "vtx", "tlm", "cam"] as const;
 export type PortRole = (typeof PORT_ROLES)[number];
 
 export interface PortRoleInfo {
@@ -28,6 +28,7 @@ export const ROLE_INFO: Record<PortRole, PortRoleInfo> = {
   esc: { param: "serial_esc_uart", title: N_("Телеметрия ESC"), hint: N_("провод TLM регуляторов — на RX порта (нужен DShot): температура, ток и мА·ч по моторам"), needRx: true, needTx: false, bit: 1024 },
   vtx: { param: "serial_vtx_uart", title: N_("SmartAudio / Tramp"), hint: N_("провод управления видеопередатчиком — на TX порта"), needRx: false, needTx: true, bit: 2048 },
   tlm: { param: "serial_tlm_uart", title: N_("Телеметрия в пульт"), hint: N_("SmartPort (FrSky S.Port) или iBUS (вход SENS FlySky): один провод — на TX порта"), needRx: false, needTx: true, bit: 32 },
+  cam: { param: "serial_rcdevice_uart", title: N_("Камера RunCam"), hint: N_("TX порта — на RX камеры, RX — на TX: кнопки и меню камеры с пульта (вкладка «Видео»)"), needRx: true, needTx: true, bit: 16384 },
 };
 
 const TRAMP_BIT = 8192;

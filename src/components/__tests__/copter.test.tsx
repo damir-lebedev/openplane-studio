@@ -626,7 +626,7 @@ describe("вкладки коптера", () => {
       useApp.setState((s) => ({
         copterBoard: {
           ...s.copterBoard,
-          modes: [...s.copterBoard.modes, [32, "FPV ANGLE MIX", true], [40, "USER1", true], [41, "USER2", true]],
+          modes: [...s.copterBoard.modes, [30, "FPV ANGLE MIX", true], [40, "USER1", true], [41, "USER2", true]],
           params: {
             ...s.copterBoard.params,
             fpv_mix_degrees: param("fpv_mix_degrees", { group: "rates", default: 0, value: 30 }),
@@ -639,7 +639,7 @@ describe("вкладки коптера", () => {
     render(<CopterView />);
     tab("Режимы");
     const ex = screen.getAllByRole("combobox").find((e) => [...(e as HTMLSelectElement).options].some((o) => o.textContent === "добавить…"));
-    fireEvent.change(ex!, { target: { value: "32" } });
+    fireEvent.change(ex!, { target: { value: "30" } });
     expect(screen.getByRole("heading", { name: "FPV ANGLE MIX" })).toBeTruthy();
     expect(document.querySelector("svg[aria-label=\"Наклон камеры\"]")?.textContent).toBe("30°");
     expect(screen.getByText("Ножки PINIO")).toBeTruthy();
@@ -946,6 +946,42 @@ describe("вкладки коптера", () => {
     expect(sent[sent.length - 1]).toBe("mode_color 3 0 10");
     await act(async () => fireEvent.click(screen.getByTitle("Убрать светодиод")));
     expect(sent[sent.length - 1]).toBe("led 0 0,0::C:0");
+  });
+
+  it("видео: камера — шкала кнопок CC, нажать с платы, кнопки RunCam по features (156)", async () => {
+    act(() =>
+      useApp.setState((st) => ({
+        copterBoard: {
+          ...st.copterBoard,
+          params: {
+            ...st.copterBoard.params,
+            vtx_band: param("vtx_band", { group: "vtx", scope: "master", default: 0, value: 0 }),
+            camera_control_mode: param("camera_control_mode", { type: "enum", group: "vtx", scope: "master", options: ["HARDWARE_PWM", "SOFTWARE_PWM", "DAC"], default: "HARDWARE_PWM", value: "HARDWARE_PWM" }),
+            camera_control_key_delay: param("camera_control_key_delay", { group: "vtx", scope: "master", default: 180, value: 180 }),
+            serial_rcdevice_uart: param("serial_rcdevice_uart", { group: "ports", scope: "master", default: 0, value: 3 }),
+          },
+          order: [...st.copterBoard.order, "vtx_band", "camera_control_mode", "camera_control_key_delay", "serial_rcdevice_uart"],
+        },
+      })),
+    );
+    sent.length = 0;
+    render(<CopterView />);
+    tab("Видео");
+    expect(sent).toContain("camera");
+    const card = screen.getByTestId("camera-card");
+    expect(card.textContent).toContain("UART3");
+    act(() => useApp.setState((st) => ({ copterBoard: applyMessage(st.copterBoard, "camera", { cc: true, key: "NONE", uart: true, state: "READY", ver: 1, features: 0x0b, menu: false }) })));
+    expect(screen.getByRole("img", { name: "Напряжение кнопок" }).textContent).toContain("ENTER");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "LEFT" })));
+    expect(sent[sent.length - 1]).toBe("camera key LEFT");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Питание / запись" })));
+    expect(sent[sent.length - 1]).toBe("camera power");
+    expect(screen.queryByRole("button", { name: "Режим" })).toBeNull();   // камера не умеет
+    expect(screen.getByRole("img", { name: "Закрыть меню" })).toBeTruthy();   // 5 кнопок — жесты меню
+    // настройки камеры — своей карточкой, не в общем списке
+    expect(screen.getByText("Настройки камеры")).toBeTruthy();
+    act(() => useApp.setState((st) => ({ copterBoard: applyMessage(st.copterBoard, "error", { cmd: "camera", error: "camera: только без ARM" }) })));
+    expect(card.textContent).toContain("только без ARM");
   });
 
   it("приёмник: каналы по порядку AETR и смена порядка", () => {

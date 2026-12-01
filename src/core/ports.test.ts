@@ -30,7 +30,7 @@ describe("порты (P63)", () => {
     expect(boardUarts(b)).toHaveLength(6);
     expect(boardUarts(b)[4]).toEqual({ n: 5, rx: true, tx: false });
     const m = portMap(b);
-    expect(m).toEqual({ rx: 2, gps: 0, msp: 4, esc: 5, vtx: 0, tlm: 0 });
+    expect(m).toEqual({ rx: 2, gps: 0, msp: 4, esc: 5, vtx: 0, tlm: 0, cam: 0 });
     expect(boardRoles(b)).toContain("tlm");
     expect(roleOn(m, 4)).toBe("msp");
     expect(roleOn(m, 1)).toBeNull();
