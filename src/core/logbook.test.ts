@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { summarize } from "./bbanalysis";
 import { decodeFlight, Flight, FlightEvent } from "./blackbox";
-import { batteryResistance, dedupe, entryFromFlight, fmtFlown, gpsStart, LogEntry, maxDistance, toCsv, totals } from "./logbook";
+import { batteryResistance, dedupe, entryFromFlight, flightWear, fmtFlown, gpsStart, LogEntry, maxDistance, toCsv, totals } from "./logbook";
 
 const bytes = new Uint8Array(readFileSync(fileURLToPath(new URL("./__fixtures__/copter_flight_head.bbl", import.meta.url))));
 const file = {
@@ -77,6 +77,20 @@ describe("журнал пилота (P13)", () => {
     const e = entryFromFlight(f, file);
     expect(e.dateSource).toBe("gps");
     expect(new Date(e.date).toISOString()).toBe("2026-12-01T14:29:53.000Z");
+  });
+
+  it("износ за полёт (P15): событие «ТО: …» точнее записи; без события — вибрации по QGYRO в ARM", () => {
+    const f0 = decodeFlight(bytes);
+    const raw = flightWear({ ...f0, events: [] });
+    expect(raw.escTempC).toBeNull();
+    if (raw.vibDps !== null) expect(raw.vibDps).toBeGreaterThan(0);
+    const f = withEvents({ ...f0, events: [] }, [{ t: f0.start + 60, text: "ТО: вибрации 12.4 °/с, регуляторы до 71 °C", kind: "other" }]);
+    expect(flightWear(f)).toEqual({ vibDps: 12.4, escTempC: 71 });
+    const e = entryFromFlight(f, file);
+    expect(e.vibDps).toBe(12.4);
+    expect(e.escTempC).toBe(71);
+    const noTemp = withEvents({ ...f0, events: [] }, [{ t: f0.start + 60, text: "ТО: вибрации 8.0 °/с", kind: "other" }]);
+    expect(flightWear(noTemp)).toEqual({ vibDps: 8, escTempC: null });
   });
 
   it("сопротивление батареи — из события при DISARM (последнее за запись), напряжение перед полётом", () => {

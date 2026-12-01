@@ -12,6 +12,7 @@ import type { PilotProfile } from "./core/pilot";
 import type { RadioLog } from "./core/findLost";
 import type { PilotLearn } from "./core/tips";
 import type { BatteryBook } from "./core/batteries";
+import type { MaintBook } from "./core/maintenance";
 import type { UpdateAsset, UpdateInfo } from "./core/update";
 import { FirmwareConfig, FlashRecord, PlaneProject } from "./core/project";
 
@@ -83,6 +84,8 @@ export interface Settings {
   learn?: PilotLearn;
   /** батареи пилота и привязка полётов к ним (P14, core/batteries.ts) */
   batteries?: BatteryBook;
+  /** ТО бортов: свои интервалы и отметки «Сделано» (P15, core/maintenance.ts) */
+  maintenance?: MaintBook;
 }
 
 export interface Device {

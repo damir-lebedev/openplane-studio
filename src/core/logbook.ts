@@ -4,7 +4,7 @@
 // Дата — из события ящика «GPS время: …» (своих часов у платы нет); без GPS —
 // время сохранения файла (помечается как неточное).
 
-import { Summary, summarize } from "./bbanalysis";
+import { FLAG, Summary, summarize } from "./bbanalysis";
 import { Flight } from "./blackbox";
 import { cellsFrom, noteFromFlight } from "./tips";
 
@@ -34,6 +34,10 @@ export interface LogEntry {
   startVolts: number | null;
   /** внутреннее сопротивление батареи за полёт, мОм (событие ящика «батарея: R=…», P14) */
   irMohm: number | null;
+  /** вибрации за полёт, °/с: RMS «сырой − фильтрованный гироскоп» в ARM (событие «ТО: …» или QGYRO, P15) */
+  vibDps?: number | null;
+  /** наибольшая температура регуляторов за полёт, °C (событие «ТО: …», P15) */
+  escTempC?: number | null;
   modes: string[];
   failsafe: number;
   rescue: number;
@@ -51,6 +55,51 @@ export function batteryResistance(f: Flight): number | null {
     if (m) r = Number(m[1]);
   }
   return r;
+}
+
+const WEAR = /^ТО: вибрации ([\d.]+) °\/с(?:, регуляторы до (-?\d+) °C)?/;
+
+/**
+ * Износ за полёт (P15): вибрации и нагрев регуляторов. Прошивка пишет
+ * событие «ТО: вибрации X °/с, регуляторы до Y °C» при DISARM (по каждому
+ * такту); старые журналы — RMS разницы сырого и фильтрованного гироскопа
+ * по записи QGYRO в ARM (прореживание дисперсию не меняет).
+ */
+export function flightWear(f: Flight): { vibDps: number | null; escTempC: number | null } {
+  let vibDps: number | null = null;
+  let escTempC: number | null = null;
+  for (const e of f.events) {
+    const m = WEAR.exec(e.text);
+    if (!m) continue;
+    vibDps = Number(m[1]);
+    escTempC = m[2] === undefined ? null : Number(m[2]);
+  }
+  if (vibDps === null) vibDps = gyroVibration(f);
+  return { vibDps, escTempC };
+}
+
+function gyroVibration(f: Flight): number | null {
+  const g = f.series.QGYRO;
+  const q = f.series.QSTATE;
+  if (!g || !g.count || !g.cols.gyro_roll || !g.cols.gyrof_roll) return null;
+  const axes = ["roll", "pitch", "yaw"].map((a) => [g.cols[`gyro_${a}`], g.cols[`gyrof_${a}`]]);
+  let sum = 0;
+  let n = 0;
+  let qi = 0;
+  for (let i = 0; i < g.count; i++) {
+    if (q && q.count) {
+      while (qi + 1 < q.count && q.t[qi + 1] <= g.t[i]) qi++;
+      if (!(q.cols.flags[qi] & FLAG.armed)) continue;
+    }
+    let s = 0;
+    for (const [raw, filt] of axes) {
+      const d = raw[i] - filt[i];
+      s += d * d;
+    }
+    sum += s;
+    n++;
+  }
+  return n >= 500 ? Math.sqrt(sum / n) : null;
 }
 
 const GPS_TIME = /^GPS время: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC$/;
@@ -150,6 +199,7 @@ export function entryFromFlight(f: Flight, file: FileMeta, craft = "", s: Summar
     maxAmps: s.maxAmps,
     startVolts: firstV || null,
     irMohm: batteryResistance(f),
+    ...flightWear(f),
     modes: s.modes,
     ...countEvents(f),
   };

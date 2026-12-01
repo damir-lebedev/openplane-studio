@@ -58,7 +58,7 @@ describe("журнал пилота (P13)", () => {
     expect(document.querySelectorAll(".lb-row:not(.lb-head)")).toHaveLength(1);
     // оба файла разобраны и легли в кэш — второй раз без разбора
     expect(calls.filter((c) => c.name === "bbRead")).toHaveLength(2);
-    expect(Object.keys(JSON.parse(localStorage.getItem("openplane.logbook.v2") ?? "{}"))).toHaveLength(2);
+    expect(Object.keys(JSON.parse(localStorage.getItem("openplane.logbook.v3") ?? "{}"))).toHaveLength(2);
 
     fireEvent.click(screen.getByText("CSV"));
     await waitFor(() => expect(calls.some((c) => c.name === "textExport")).toBe(true));
@@ -116,5 +116,36 @@ describe("журнал пилота (P13)", () => {
     fireEvent.click(screen.getByText("Батареи"));
     expect(screen.getByText("в порядке")).toBeTruthy();
     expect(calls.some((c) => c.name === "settingsSave")).toBe(true);
+  });
+
+  it("P15: ТО борта — четыре узла с налётом, свой интервал, «Сделано» и отмена", async () => {
+    const quad = { ...blankCopter(null, "Семёрка"), id: "quad-7" };
+    useApp.setState({ copters: [quad], planes: [], settings: {} });
+    render(<Logbook onOpen={vi.fn()} />);
+    await waitFor(() => expect(screen.queryByText(/осталось/)).toBeNull());
+    await waitFor(() => expect(document.querySelectorAll(".lb-row:not(.lb-head)")).toHaveLength(1));
+
+    fireEvent.click(screen.getByText("ТО"));
+    expect(document.querySelectorAll(".mt-part")).toHaveLength(4);
+    for (const n of ["Винты", "Моторы", "Регуляторы", "Рама и крепёж"]) expect(screen.getByText(n)).toBeTruthy();
+    expect(screen.getAllByText(/ТО не отмечали/)).toHaveLength(4);
+
+    // винтам интервал 0.5 ч вместо 3 — запись в настройки
+    const hours = document.querySelectorAll(".mt-part-info input")[0] as HTMLInputElement;
+    expect(hours.value).toBe("3");
+    fireEvent.change(hours, { target: { value: "0.5" } });
+    await waitFor(() => expect(useApp.getState().settings.maintenance?.hours).toBeTruthy());
+    expect(Object.values(useApp.getState().settings.maintenance!.hours)[0]).toEqual({ props: 0.5 });
+
+    fireEvent.click(screen.getAllByText("Сделано")[0]);
+    await waitFor(() => expect(useApp.getState().settings.maintenance?.done).toHaveLength(1));
+    expect(useApp.getState().settings.maintenance!.done[0].part).toBe("props");
+    expect(screen.getAllByText(/ТО не отмечали/)).toHaveLength(3);
+    fireEvent.click(screen.getByTitle("Убрать эту отметку"));
+    await waitFor(() => expect(useApp.getState().settings.maintenance?.done).toHaveLength(0));
+
+    fireEvent.click(screen.getByText("Всё обслужено"));
+    await waitFor(() => expect(useApp.getState().settings.maintenance?.done).toHaveLength(4));
+    expect(screen.queryAllByText(/ТО не отмечали/)).toHaveLength(0);
   });
 });

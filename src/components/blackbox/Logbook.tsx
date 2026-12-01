@@ -6,20 +6,23 @@
 // P14: у полёта — своя батарея (выбор в строке), вкладка «Батареи» —
 // реестр, износ и прогноз (Batteries.tsx, хранится в настройках Studio).
 
-import { BatteryFull, BookOpen, Download, MapPin, Mountain, Printer, Timer } from "lucide-react";
+import { BatteryFull, BookOpen, Download, MapPin, Mountain, Printer, Timer, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { api, errorText, inTauri, LogFile } from "../../api";
 import { assignFlight, BatteryBook, emptyBook, guessPack } from "../../core/batteries";
 import { dedupe, entryFromFlight, fmtFlown, LogEntry, toCsv, totals } from "../../core/logbook";
 import { fmtDist, logbookHtml } from "../../core/logbookPrint";
+import { dueCount, emptyMaint, MaintBook, maintenance } from "../../core/maintenance";
 import { locale, t } from "../../i18n";
 import { useApp } from "../../store";
 import { Batteries } from "./Batteries";
 import { decode } from "./decode";
+import { Maintenance } from "./Maintenance";
 
-// v2 — в строке сопротивление батареи и напряжение перед полётом (P14)
-const CACHE = "openplane.logbook.v2";
+// v2 — в строке сопротивление батареи и напряжение перед полётом (P14);
+// v3 — вибрации и нагрев регуляторов за полёт (P15)
+const CACHE = "openplane.logbook.v3";
 
 type Cache = Record<string, LogEntry>;
 
@@ -78,7 +81,10 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
   const saveSettings = useApp((s) => s.saveSettings);
   const book: BatteryBook = saved ?? emptyBook();
   const setBook = (b: BatteryBook) => void saveSettings({ batteries: b });
-  const [view, setView] = useState<"flights" | "packs">("flights");
+  const savedMaint = useApp((s) => s.settings.maintenance);
+  const maint: MaintBook = savedMaint ?? emptyMaint();
+  const setMaint = (b: MaintBook) => void saveSettings({ maintenance: b });
+  const [view, setView] = useState<"flights" | "packs" | "maint">("flights");
   const names = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of [...copters, ...planes]) m.set(p.id, p.name);
@@ -152,6 +158,8 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
 
   const all = useMemo(() => dedupe(entries), [entries]);
   const sum = useMemo(() => totals(all), [all]);
+  const service = useMemo(() => maintenance(maint, all), [maint, all]);
+  const due = dueCount(service);
   const shown = craft ? all.filter((e) => e.craft === craft) : all;
 
   const exportCsv = async () => {
@@ -193,6 +201,10 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
           <button className={view === "packs" ? "on" : ""} onClick={() => setView("packs")}>
             <BatteryFull size={13} /> {t("Батареи")}
           </button>
+          <button className={view === "maint" ? "on" : ""} onClick={() => setView("maint")} title={due ? t("Пора обслужить: {n}", { n: due }) : t("ТО бортов по налёту")}>
+            <Wrench size={13} /> {t("ТО")}
+            {due > 0 && <em className="lb-due">{due}</em>}
+          </button>
         </div>
         {view === "flights" && shown.length > 0 && (
           <button className="btn small" onClick={() => void exportCsv()} title={t("Таблица для Excel / LibreOffice — в «Загрузки»")}>
@@ -206,6 +218,7 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
         )}
       </div>
       {view === "packs" && <Batteries entries={all} book={book} onChange={setBook} />}
+      {view === "maint" && <Maintenance list={service} book={maint} onChange={setMaint} />}
       {view === "flights" && !all.length && !pending && <p className="hint">{t("Здесь будет журнал: каждый скачанный с платы полёт — строкой, налёт пилота и каждого борта.")}</p>}
       {view === "flights" && all.length > 0 && (
         <>
