@@ -59,9 +59,9 @@ describe("что видно", () => {
     expect(pro).not.toContain("wizard");
   });
 
-  it("«Показать всё» — все 26 вкладок, мастер первым", () => {
+  it("«Показать всё» — все 27 вкладок, мастер первым", () => {
     const all = ids({ ...makeProfile(answers()), showAll: true });
-    expect(all).toHaveLength(26);
+    expect(all).toHaveLength(27);
     expect(all[0]).toBe("wizard");
   });
 

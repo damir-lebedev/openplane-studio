@@ -145,6 +145,7 @@ const TAB_PACKS: Record<CopterTab, (Pack | "guided")[]> = {
   failsafe: ["base"],
   power: ["base"],
   beeper: ["base"],
+  led: ["freestyle", "race", "school"],
   ports: ["base"],
   pid: ["freestyle", "race", "geek"],
   rates: ["freestyle", "race", "longrange"],

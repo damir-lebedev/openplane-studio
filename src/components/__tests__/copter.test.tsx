@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CopterLive } from "../../api";
 import { blankCopter } from "../../core/copter";
 import { applyMessage } from "../../core/copterParams";
+import { packLed, parseLed } from "../../core/ledStrip";
 import { makeProfile } from "../../core/pilot";
 import { dumpedBoard, param } from "../../core/__fixtures__/copterBoard";
 
@@ -918,6 +919,33 @@ describe("вкладки коптера", () => {
       fireEvent.click(screen.getByTitle("Убрать подстройку"));
     });
     expect(sent[sent.length - 1]).toBe("adjrange 0 0 0 900 900 0 0 0 0");
+  });
+
+  it("LED: светодиоды с платы на раме, новый щелчком, функция и палитра — командами led/color/mode_color", async () => {
+    const leds = Array.from({ length: 32 }, (_, i) => packLed(parseLed(i === 0 ? "7,0:N:FB:2" : i === 1 ? "8,15:S:A:0" : "0,0::C:0")!));
+    const colors = [[0, 0, 0], [0, 255, 255], [0, 0, 255], [30, 0, 255], [60, 0, 255], [90, 0, 255], [120, 0, 255], [150, 0, 255], [180, 0, 255], [210, 0, 255], [240, 0, 255], [270, 0, 255], [300, 0, 255], [330, 0, 255], [0, 0, 0], [0, 0, 0]];
+    const modes = Array.from({ length: 6 }, () => [1, 11, 2, 13, 10, 3]);
+    act(() => useApp.setState((st) => ({ copterBoard: applyMessage(st.copterBoard, "led", { leds, colors, modes, special: [6, 10, 1, 0, 0, 2, 3, 6], aux: 0, max: 32 }) })));
+    render(<CopterView />);
+    tab("LED");
+    expect(screen.getByText(/Светодиодов: 2 из 32/)).toBeTruthy();
+    expect(document.querySelectorAll(".led-dot")).toHaveLength(2);
+    // пустая клетка 0,0 — новый светодиод №3 (следующий по проводу)
+    await act(async () => fireEvent.click(document.querySelectorAll(".led-cell")[0]));
+    expect(sent[sent.length - 1]).toBe("led 2 0,0:N:F:2");
+    // выбрать первый: функция и надстройка
+    await act(async () => fireEvent.click(document.querySelectorAll(".led-dot")[0]));
+    expect(screen.getByText("Светодиод 1")).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue("Режим полёта"), { target: { value: "A" } });
+    expect(sent[sent.length - 1]).toBe("led 0 7,0:N:AB:2");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Тревоги" })));
+    expect(sent[sent.length - 1]).toBe("led 0 7,0:N:FBW:2");
+    // кисть — цвет 10, клетка таблицы режимов
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "10" })));
+    await act(async () => fireEvent.click(screen.getByTitle("mode_color 3 0 1")));
+    expect(sent[sent.length - 1]).toBe("mode_color 3 0 10");
+    await act(async () => fireEvent.click(screen.getByTitle("Убрать светодиод")));
+    expect(sent[sent.length - 1]).toBe("led 0 0,0::C:0");
   });
 
   it("приёмник: каналы по порядку AETR и смена порядка", () => {

@@ -3998,3 +3998,103 @@ textarea {
 .rx-wire .rx-line.back { stroke-dasharray: 4 3; opacity: 0.7; }
 .rx-wire .rx-wave path { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
 [data-card="rx-wire"] .row { justify-content: space-between; margin: 4px 0; }
+
+/* LED-лента: рама сверху сеткой 16×16, светодиоды — кружки с номером по проводу */
+.led-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 14px;
+}
+.led-frame {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  user-select: none;
+}
+.led-cell {
+  fill: rgba(255, 255, 255, 0.03);
+  stroke: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+.led-cell:hover {
+  fill: rgba(255, 255, 255, 0.1);
+}
+.led-sketch line,
+.led-sketch rect,
+.led-sketch circle,
+.led-sketch path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 3;
+}
+.led-wire {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.led-dot {
+  cursor: pointer;
+}
+.led-dot circle {
+  stroke: rgba(0, 0, 0, 0.5);
+  stroke-width: 1;
+}
+.led-dot.on circle {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.led-dot text {
+  font-size: 9px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.7);
+  stroke-width: 2px;
+  pointer-events: none;
+}
+.led-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.led-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  padding: 0;
+  cursor: pointer;
+  font-size: 10px;
+  color: #fff;
+  text-shadow: 0 0 2px #000;
+}
+.led-swatch.big {
+  width: 32px;
+  height: 32px;
+}
+.led-swatch.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.led-preview {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.led-modes th {
+  font-weight: 500;
+  padding: 2px 8px 2px 0;
+  text-align: left;
+}
+.led-modes td {
+  padding: 2px 4px;
+}
+@media (max-width: 900px) {
+  .led-layout {
+    grid-template-columns: 1fr;
+  }
+}

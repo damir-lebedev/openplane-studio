@@ -24,6 +24,7 @@ import { FlashDialog } from "./board/FlashDialog";
 import { BinFlashButton } from "./copter/BinFlashButton";
 import { UnsavedBar, useCopterLink, useCopterLive } from "./copter/common";
 import { BeeperTab } from "./copter/BeeperTab";
+import { LedTab } from "./copter/LedTab";
 import { PortsTab } from "./copter/PortsTab";
 import { SensorsTab } from "./copter/SensorsTab";
 import { FlightTab } from "./copter/FlightTab";
@@ -213,6 +214,7 @@ export function CopterView() {
           {tab === "autopilot" && <AutopilotTab />}
           {tab === "blackbox" && <ListTab tab="blackbox" />}
           {tab === "beeper" && <BeeperTab />}
+          {tab === "led" && <LedTab />}
           {tab === "ports" && <PortsTab />}
           {tab === "other" && <OtherTab />}
           {tab === "cli" && <CliTab />}

@@ -6,6 +6,7 @@
 
 import { AdjRow, parseAdj } from "./adjustments";
 import { applyFence, FenceZone } from "./geozones";
+import { LedState, parseLedMsg } from "./ledStrip";
 import { N_ } from "../i18n";
 
 export type ParamValue = number | string;
@@ -131,10 +132,12 @@ export interface CopterBoard {
   fence: FenceZone[];
   /** подстройки в полёте (ответ "@adj", core/adjustments.ts) */
   adj: AdjRow[];
+  /** LED-лента (ответ "@led", core/ledStrip.ts); null — прошивка без ленты */
+  led: LedState | null;
 }
 
 export function emptyBoard(): CopterBoard {
-  return { header: null, params: {}, order: [], rc: null, modes: [], loading: false, loadedAt: 0, pending: {}, errors: {}, unsaved: false, edited: [], savedAt: 0, motorTest: [], fence: [], adj: [] };
+  return { header: null, params: {}, order: [], rc: null, modes: [], loading: false, loadedAt: 0, pending: {}, errors: {}, unsaved: false, edited: [], savedAt: 0, motorTest: [], fence: [], adj: [], led: null };
 }
 
 /** Ответ платы → новое состояние (без мутаций). */
@@ -154,6 +157,8 @@ export function applyMessage(b: CopterBoard, kind: string, data: unknown, now = 
       return { ...b, rc: data as RcState, unsaved: b.loading ? b.unsaved : true };
     case "adj":
       return { ...b, adj: parseAdj(data), unsaved: b.loading ? b.unsaved : true };
+    case "led":
+      return { ...b, led: parseLedMsg(data), unsaved: b.loading ? b.unsaved : true };
     case "fence":
       return { ...b, fence: applyFence(b.fence, data as FenceZone), unsaved: b.loading ? b.unsaved : true };
     case "modes":
@@ -249,6 +254,7 @@ export type CopterTab =
   | "autopilot"
   | "blackbox"
   | "beeper"
+  | "led"
   | "ports"
   | "other"
   | "cli";
@@ -275,6 +281,7 @@ export const TABS: { id: CopterTab; title: string; board: boolean }[] = [
   { id: "autopilot", title: N_("Автопилот"), board: true },
   { id: "blackbox", title: N_("Чёрный ящик"), board: true },
   { id: "beeper", title: N_("Пищалка"), board: true },
+  { id: "led", title: N_("LED"), board: true },
   { id: "ports", title: N_("Порты"), board: true },
   { id: "other", title: N_("Прочее"), board: true },
   { id: "cli", title: N_("CLI"), board: true },
@@ -305,6 +312,7 @@ export const GROUP_TAB: Record<string, CopterTab> = {
   other: "other",
   beeper: "beeper",
   ports: "ports",
+  led: "led",
 };
 
 /** Настройки вкладки в порядке прошивки; skip — те, что вкладка рисует сама. */
