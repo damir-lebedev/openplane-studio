@@ -1,6 +1,7 @@
 // Экран OSD: аналоговый чип на плате (30 × 16 PAL или 13 NTSC) или цифровые
-// очки по MSP DisplayPort — DJI, Walksnail, HDZero (до 60 × 22). Прошивка:
-// copter/DisplayPort.h. Здесь — какой экран сейчас, готовые наборы настроек
+// очки по MSP DisplayPort — DJI, Walksnail, HDZero (до 60 × 22). Старые DJI V1 /
+// Vista без WTFOS рисуют OSD сами по раскладке из MSP_OSD_CONFIG (экран 30 × 16):
+// свой вывод тогда выключен. Прошивка: copter/DisplayPort.h, telemetry/CopterMsp.h. Здесь — какой экран сейчас, готовые наборы настроек
 // под видеосистему и перенос раскладки с одного экрана на другой.
 
 import type { CopterLive } from "../api";
@@ -24,13 +25,13 @@ export const OSD_CANVASES: OsdCanvas[] = [
 ];
 
 export interface OsdSystem {
-  id: "auto" | "analog" | "hd53" | "hdzero" | "wtfos";
+  id: "auto" | "analog" | "hd53" | "hdzero" | "wtfos" | "djiv1";
   title: string;
   note: string;
   /** osd_displayport_device */
-  device: "AUTO" | "MAX7456" | "MSP";
+  device: "AUTO" | "MAX7456" | "MSP" | "NONE";
   /** vcd_video_system */
-  video: "AUTO" | "HD";
+  video: "AUTO" | "PAL" | "HD";
   cols: number;
   rows: number;
 }
@@ -42,6 +43,7 @@ export const OSD_SYSTEMS: OsdSystem[] = [
   { id: "hd53", title: "DJI O3 / O4 · Walksnail Avatar", note: N_("Цифровые очки, экран 53 × 20."), device: "MSP", video: "HD", cols: 53, rows: 20 },
   { id: "hdzero", title: "HDZero", note: N_("Цифровые очки, экран 50 × 18."), device: "MSP", video: "HD", cols: 50, rows: 18 },
   { id: "wtfos", title: "DJI V1 / V2 + WTFOS", note: N_("Старые очки DJI с прошивкой WTFOS, экран 60 × 22."), device: "MSP", video: "HD", cols: 60, rows: 22 },
+  { id: "djiv1", title: "DJI V1 / Vista", note: N_("Старые очки DJI на родной прошивке: OSD рисуют сами по этой раскладке, экран 30 × 16. Порт очков — MSP."), device: "NONE", video: "PAL", cols: 30, rows: 16 },
 ];
 
 const value = (b: CopterBoard, name: string): ParamValue | undefined => b.pending[name] ?? b.params[name]?.value;
@@ -59,7 +61,7 @@ export function osdSystemOf(b: CopterBoard): OsdSystem | null {
     OSD_SYSTEMS.find((s) => {
       if (s.device !== device) return false;
       if (s.video === "HD") return video === "HD" && s.cols === cols && s.rows === rows;
-      return video === "AUTO";
+      return video === s.video;
     }) ?? null
   );
 }

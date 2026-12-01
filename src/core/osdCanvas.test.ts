@@ -73,6 +73,15 @@ describe("экран OSD", () => {
     // своё сочетание — ни один набор
     expect(osdSystemOf(board({ osd_displayport_device: "MSP", vcd_video_system: "HD", osd_canvas_width: 40 }))).toBeNull();
     expect(osdSystemOf(board({ osd_displayport_device: "NONE" }))).toBeNull();
+    // DJI V1 / Vista без WTFOS: свой вывод выключен, экран PAL — очки рисуют сами
+    const djiv1 = OSD_SYSTEMS.find((s) => s.id === "djiv1")!;
+    const v1 = board({ osd_displayport_device: "NONE", vcd_video_system: "PAL" });
+    expect(osdSystemOf(v1)?.id).toBe("djiv1");
+    expect(osdSystemSettings(board({}), djiv1)).toEqual([
+      { name: "osd_displayport_device", value: "NONE" },
+      { name: "vcd_video_system", value: "PAL" },
+    ]);
+    expect(osdCanvasNow(v1, null, false)).toEqual({ canvas: { cols: 30, rows: 16, hd: false }, source: "settings" });
     // назад в аналог: размер экрана очков не трогаем
     expect(osdSystemSettings(set, OSD_SYSTEMS.find((s) => s.id === "analog")!)).toEqual([
       { name: "osd_displayport_device", value: "MAX7456" },

@@ -3232,5 +3232,6 @@
   "ушло {hb}, принято {rx}": "sent {hb}, received {rx}",
   "фикс 2D, спутников {n} — ждите 3D": "2D fix, {n} satellites — wait for 3D",
   "фикс 3D, спутников {n}": "3D fix, {n} satellites",
-  "фикс {f}D, спутников {n}": "{f}D fix, {n} satellites"
+  "фикс {f}D, спутников {n}": "{f}D fix, {n} satellites",
+  "Старые очки DJI на родной прошивке: OSD рисуют сами по этой раскладке, экран 30 × 16. Порт очков — MSP.": "Older DJI goggles on stock firmware: they draw the OSD themselves from this layout, 30 × 16 screen. Goggles port: MSP."
 }
