@@ -11,6 +11,7 @@ import { FirmwareFingerprint } from "./core/migrate";
 import type { PilotProfile } from "./core/pilot";
 import type { RadioLog } from "./core/findLost";
 import type { PilotLearn } from "./core/tips";
+import type { BatteryBook } from "./core/batteries";
 import type { UpdateAsset, UpdateInfo } from "./core/update";
 import { FirmwareConfig, FlashRecord, PlaneProject } from "./core/project";
 
@@ -80,6 +81,8 @@ export interface Settings {
   sourceSkip?: string;
   /** заметки об открытых журналах и убранные подсказки (P06, core/tips.ts) */
   learn?: PilotLearn;
+  /** батареи пилота и привязка полётов к ним (P14, core/batteries.ts) */
+  batteries?: BatteryBook;
 }
 
 export interface Device {

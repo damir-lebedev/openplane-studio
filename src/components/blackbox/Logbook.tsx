@@ -3,18 +3,23 @@
 // страница — core/logbookPrint.ts, открывается в браузере). Разбор — в фоне по
 // одному файлу; готовые строки кэшируются в localStorage (ключ — путь,
 // размер и время файла), так что второй раз журнал открывается сразу.
+// P14: у полёта — своя батарея (выбор в строке), вкладка «Батареи» —
+// реестр, износ и прогноз (Batteries.tsx, хранится в настройках Studio).
 
-import { BookOpen, Download, MapPin, Mountain, Printer, Timer } from "lucide-react";
+import { BatteryFull, BookOpen, Download, MapPin, Mountain, Printer, Timer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { api, errorText, inTauri, LogFile } from "../../api";
+import { assignFlight, BatteryBook, emptyBook, guessPack } from "../../core/batteries";
 import { dedupe, entryFromFlight, fmtFlown, LogEntry, toCsv, totals } from "../../core/logbook";
 import { fmtDist, logbookHtml } from "../../core/logbookPrint";
 import { locale, t } from "../../i18n";
 import { useApp } from "../../store";
+import { Batteries } from "./Batteries";
 import { decode } from "./decode";
 
-const CACHE = "openplane.logbook.v1";
+// v2 — в строке сопротивление батареи и напряжение перед полётом (P14)
+const CACHE = "openplane.logbook.v2";
 
 type Cache = Record<string, LogEntry>;
 
@@ -41,10 +46,39 @@ const projectOf = (path: string) => /[\\/]([\w-]+)[\\/]blackbox[\\/][^\\/]+$/i.e
 
 const units = () => ({ h: t("ч"), m: t("мин"), s: t("с") });
 
+/** Батарея полёта: привязанная, «угаданная» (единственная с теми же банками — со знаком ?) или пусто. */
+function PackPick({ entry, book, onChange }: { entry: LogEntry; book: BatteryBook; onChange: (b: BatteryBook) => void }) {
+  const id = book.assign[entry.key] ?? "";
+  const guess = id ? null : guessPack(book, entry);
+  const packs = book.packs.filter((p) => !p.retired || p.id === id);
+  if (!packs.length) return <span className="muted">—</span>;
+  return (
+    <select
+      className={`lb-pack ${id ? "" : "unset"}`}
+      value={id}
+      title={guess ? t("Похоже, батарея №{n} — выберите, чтобы привязать", { n: guess.label }) : t("Батарея этого полёта")}
+      onChange={(ev) => onChange(assignFlight(book, entry.key, ev.target.value || null))}
+    >
+      <option value="">{guess ? `${guess.label}?` : "—"}</option>
+      {packs.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.label}
+          {p.name ? ` · ${p.name}` : ""}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => void }) {
   const copters = useApp((s) => s.copters);
   const planes = useApp((s) => s.planes);
   const toast = useApp((s) => s.toast);
+  const saved = useApp((s) => s.settings.batteries);
+  const saveSettings = useApp((s) => s.saveSettings);
+  const book: BatteryBook = saved ?? emptyBook();
+  const setBook = (b: BatteryBook) => void saveSettings({ batteries: b });
+  const [view, setView] = useState<"flights" | "packs">("flights");
   const names = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of [...copters, ...planes]) m.set(p.id, p.name);
@@ -152,19 +186,28 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
         <BookOpen size={14} /> {t("Журнал полётов")}
         {pending > 0 && <small>{t("разбираю журналы: осталось {n}", { n: pending })}</small>}
         <span className="grow" />
-        {shown.length > 0 && (
+        <div className="seg" role="group">
+          <button className={view === "flights" ? "on" : ""} onClick={() => setView("flights")}>
+            {t("Полёты")}
+          </button>
+          <button className={view === "packs" ? "on" : ""} onClick={() => setView("packs")}>
+            <BatteryFull size={13} /> {t("Батареи")}
+          </button>
+        </div>
+        {view === "flights" && shown.length > 0 && (
           <button className="btn small" onClick={() => void exportCsv()} title={t("Таблица для Excel / LibreOffice — в «Загрузки»")}>
             <Download size={13} /> CSV
           </button>
         )}
-        {shown.length > 0 && (
+        {view === "flights" && shown.length > 0 && (
           <button className="btn small" onClick={() => void exportPdf()} title={t("Страница журнала для печати — откроется в браузере, там «Сохранить как PDF»")}>
             <Printer size={13} /> PDF
           </button>
         )}
       </div>
-      {!all.length && !pending && <p className="hint">{t("Здесь будет журнал: каждый скачанный с платы полёт — строкой, налёт пилота и каждого борта.")}</p>}
-      {all.length > 0 && (
+      {view === "packs" && <Batteries entries={all} book={book} onChange={setBook} />}
+      {view === "flights" && !all.length && !pending && <p className="hint">{t("Здесь будет журнал: каждый скачанный с платы полёт — строкой, налёт пилота и каждого борта.")}</p>}
+      {view === "flights" && all.length > 0 && (
         <>
           <div className="bb-chips lb-totals">
             <div className="bb-chip">
@@ -215,10 +258,19 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                 <MapPin size={12} /> {t("Удаление")}
               </span>
               <span>{t("Батарея")}</span>
+              <span>№</span>
               <span>{t("События")}</span>
             </div>
             {shown.map((e) => (
-              <button key={e.key} className="lb-row" onClick={() => onOpen(e.path, e.file)} title={e.file}>
+              <div
+                key={e.key}
+                className="lb-row"
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpen(e.path, e.file)}
+                onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.path, e.file)}
+                title={e.file}
+              >
                 <span>
                   {fmtDate(e.date)}
                   {e.dateSource === "file" && (
@@ -242,6 +294,15 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                       · {(e.minVolts / e.cells).toFixed(2)} {t("В/банка")}
                     </small>
                   ) : null}
+                  {e.irMohm ? (
+                    <small className="muted">
+                      {" "}
+                      · {e.irMohm.toFixed(0)} {t("мОм")}
+                    </small>
+                  ) : null}
+                </span>
+                <span onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
+                  <PackPick entry={e} book={book} onChange={setBook} />
                 </span>
                 <span className="lb-events">
                   {e.failsafe > 0 && <i className="badge err">FAILSAFE{e.failsafe > 1 ? ` ×${e.failsafe}` : ""}</i>}
@@ -250,7 +311,7 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                   {e.overload > 0 && <i className="badge warn">{t("перегрузка")}</i>}
                   {!e.failsafe && !e.rescue && !e.crash && !e.overload && <span className="muted">—</span>}
                 </span>
-              </button>
+              </div>
             ))}
           </div>
         </>

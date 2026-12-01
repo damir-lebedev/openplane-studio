@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { summarize } from "./bbanalysis";
 import { decodeFlight, Flight, FlightEvent } from "./blackbox";
-import { dedupe, entryFromFlight, fmtFlown, gpsStart, LogEntry, maxDistance, toCsv, totals } from "./logbook";
+import { batteryResistance, dedupe, entryFromFlight, fmtFlown, gpsStart, LogEntry, maxDistance, toCsv, totals } from "./logbook";
 
 const bytes = new Uint8Array(readFileSync(fileURLToPath(new URL("./__fixtures__/copter_flight_head.bbl", import.meta.url))));
 const file = {
@@ -40,6 +40,8 @@ const entry = (patch: Partial<LogEntry> = {}): LogEntry => ({
   minVolts: 21,
   cells: 6,
   maxAmps: 60,
+  startVolts: 25.1,
+  irMohm: null,
   modes: ["ANGLE"],
   failsafe: 0,
   rescue: 0,
@@ -75,6 +77,19 @@ describe("журнал пилота (P13)", () => {
     const e = entryFromFlight(f, file);
     expect(e.dateSource).toBe("gps");
     expect(new Date(e.date).toISOString()).toBe("2026-12-01T14:29:53.000Z");
+  });
+
+  it("сопротивление батареи — из события при DISARM (последнее за запись), напряжение перед полётом", () => {
+    const f0 = decodeFlight(bytes);
+    expect(batteryResistance({ ...f0, events: [] })).toBeNull();
+    const f = withEvents({ ...f0, events: [] }, [
+      { t: f0.start + 60, text: "батарея: R=24.0 мОм (4.0 на банку), 610 мА·ч", kind: "battery" },
+      { t: f0.start + 200, text: "батарея: R=25.6 мОм (4.3 на банку), 1320 мА·ч", kind: "battery" },
+    ]);
+    const e = entryFromFlight(f, file);
+    expect(e.irMohm).toBe(25.6);
+    expect(e.startVolts === null || e.startVolts > 1).toBe(true);
+    expect(toCsv([e]).split("\n")[0]).toContain("start_volts,ir_mohm");
   });
 
   it("события: вход в failsafe/rescue/перегрузку считается, выход — нет", () => {

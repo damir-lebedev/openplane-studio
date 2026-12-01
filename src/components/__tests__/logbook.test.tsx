@@ -27,6 +27,7 @@ vi.mock("../../api", async (orig) => {
           if (prop === "bbRead") return Promise.resolve(bytes.slice().buffer);
           if (prop === "textExport") return Promise.resolve("C:/Downloads/logbook.csv");
           if (prop === "printExport") return Promise.resolve("C:/Downloads/logbook.html");
+          if (prop === "settingsSave") return Promise.resolve();
           return Promise.resolve(undefined);
         },
     },
@@ -57,7 +58,7 @@ describe("журнал пилота (P13)", () => {
     expect(document.querySelectorAll(".lb-row:not(.lb-head)")).toHaveLength(1);
     // оба файла разобраны и легли в кэш — второй раз без разбора
     expect(calls.filter((c) => c.name === "bbRead")).toHaveLength(2);
-    expect(Object.keys(JSON.parse(localStorage.getItem("openplane.logbook.v1") ?? "{}"))).toHaveLength(2);
+    expect(Object.keys(JSON.parse(localStorage.getItem("openplane.logbook.v2") ?? "{}"))).toHaveLength(2);
 
     fireEvent.click(screen.getByText("CSV"));
     await waitFor(() => expect(calls.some((c) => c.name === "textExport")).toBe(true));
@@ -81,5 +82,39 @@ describe("журнал пилота (P13)", () => {
     render(<Logbook onOpen={open} />);
     await waitFor(() => expect(screen.getAllByText("Семёрка").length).toBeGreaterThan(0));
     expect(calls.filter((c) => c.name === "bbRead")).toHaveLength(0);
+  });
+
+  it("P14: батарея — добавить, привязать полёт в строке, карточка с полётом и наклейки", async () => {
+    const quad = { ...blankCopter(null, "Семёрка"), id: "quad-7" };
+    useApp.setState({ copters: [quad], planes: [], settings: {} });
+    render(<Logbook onOpen={vi.fn()} />);
+    await waitFor(() => expect(screen.queryByText(/осталось/)).toBeNull());
+    await waitFor(() => expect(document.querySelectorAll(".lb-row:not(.lb-head)")).toHaveLength(1));
+
+    fireEvent.click(screen.getByText("Батареи"));
+    expect(screen.getByText(/Добавьте свои батареи/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Батарея"));
+    fireEvent.change(screen.getByPlaceholderText("Tattu R-Line"), { target: { value: "CNHL" } });
+    fireEvent.click(screen.getByText("Добавить"));
+    await waitFor(() => expect(useApp.getState().settings.batteries?.packs).toHaveLength(1));
+    const pack = useApp.getState().settings.batteries!.packs[0];
+    expect(pack.label).toBe(1);
+    expect(screen.getByText("новая")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Наклейки"));
+    await waitFor(() => expect(calls.some((c) => c.name === "printExport")).toBe(true));
+    const [, html] = calls.find((c) => c.name === "printExport")!.args as [string, string];
+    expect(html).toContain("CNHL");
+
+    // привязка в строке журнала; выбор не открывает полёт
+    fireEvent.click(screen.getByText("Полёты"));
+    const pick = document.querySelector(".lb-pack") as HTMLSelectElement;
+    fireEvent.change(pick, { target: { value: pack.id } });
+    const key = Object.keys(useApp.getState().settings.batteries!.assign)[0];
+    expect(useApp.getState().settings.batteries!.assign[key]).toBe(pack.id);
+
+    fireEvent.click(screen.getByText("Батареи"));
+    expect(screen.getByText("в порядке")).toBeTruthy();
+    expect(calls.some((c) => c.name === "settingsSave")).toBe(true);
   });
 });

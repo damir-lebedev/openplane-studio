@@ -22,6 +22,8 @@ const entry = (patch: Partial<LogEntry> = {}): LogEntry => ({
   minVolts: 21,
   cells: 6,
   maxAmps: 60,
+  startVolts: 25.1,
+  irMohm: null,
   modes: ["ANGLE"],
   failsafe: 0,
   rescue: 0,

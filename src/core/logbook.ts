@@ -30,11 +30,27 @@ export interface LogEntry {
   minVolts: number | null;
   cells: number | null;
   maxAmps: number | null;
+  /** напряжение батареи перед полётом (первый кадр), В — заряжена ли была */
+  startVolts: number | null;
+  /** внутреннее сопротивление батареи за полёт, мОм (событие ящика «батарея: R=…», P14) */
+  irMohm: number | null;
   modes: string[];
   failsafe: number;
   rescue: number;
   crash: number;
   overload: number;
+}
+
+const BATTERY_R = /^батарея: R=([\d.]+) мОм/;
+
+/** Сопротивление батареи за полёт (последнее событие «батарея: R=…»), мОм, или null. */
+export function batteryResistance(f: Flight): number | null {
+  let r: number | null = null;
+  for (const e of f.events) {
+    const m = BATTERY_R.exec(e.text);
+    if (m) r = Number(m[1]);
+  }
+  return r;
 }
 
 const GPS_TIME = /^GPS время: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC$/;
@@ -132,6 +148,8 @@ export function entryFromFlight(f: Flight, file: FileMeta, craft = "", s: Summar
     minVolts: s.minVolts,
     cells: firstV ? cellsFrom(firstV) : null,
     maxAmps: s.maxAmps,
+    startVolts: firstV || null,
+    irMohm: batteryResistance(f),
     modes: s.modes,
     ...countEvents(f),
   };
@@ -229,6 +247,8 @@ export function toCsv(entries: LogEntry[]): string {
     "min_volts",
     "cells",
     "max_amps",
+    "start_volts",
+    "ir_mohm",
     "modes",
     "failsafe",
     "rescue",
@@ -252,6 +272,8 @@ export function toCsv(entries: LogEntry[]): string {
       e.minVolts,
       e.cells,
       e.maxAmps,
+      e.startVolts ?? null,
+      e.irMohm ?? null,
       e.modes.join(" "),
       e.failsafe,
       e.rescue,
