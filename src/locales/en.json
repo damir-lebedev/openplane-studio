@@ -3452,5 +3452,9 @@
   "хватает — можно лететь дальше": "enough — you can keep flying",
   "ёмкость: bat_capacity минус rth_energy_margin": "capacity: bat_capacity minus rth_energy_margin",
   "Запас до дома кончался: батареи на возврат было впритык или ветер не пускал": "Return reserve ran out: battery for the way home was too tight or the wind held the craft back",
-  "Наименьший запас до дома за полёт: сколько ещё можно было лететь и вернуться": "Smallest return reserve in the flight: how much longer it could have flown and still made it home"
+  "Наименьший запас до дома за полёт: сколько ещё можно было лететь и вернуться": "Smallest return reserve in the flight: how much longer it could have flown and still made it home",
+  "MAVLink: наземная станция": "MAVLink: ground station",
+  "QGroundControl или Mission Planner на ноутбуке или телефоне: горизонт, карта с домом, батарея, режим и события. Только просмотр: ARM, режимы и настройки — с пульта и из Studio. Скорость — как у модема (SiK по умолчанию 57600).": "QGroundControl or Mission Planner on a laptop or phone: horizon, map with home, battery, mode and events. View only: arming, modes and settings stay on the radio and in Studio. Baud rate must match the modem (SiK defaults to 57600).",
+  "Те же строки понимает CLI: «serial» из diff Betaflight этой платы можно вставить как есть. Номер 0 — UART1; 64 — приёмник, 2 — GPS, 1 — MSP, 1024 — телеметрия ESC, 2048 — SmartAudio, 8192 — Tramp, 32 — SmartPort, 4096 — iBUS, 16384 — камера RunCam, 512 — MAVLink.": "The CLI understands the same lines: paste the “serial” lines from this board's Betaflight diff as is. Number 0 is UART1; 64 — receiver, 2 — GPS, 1 — MSP, 1024 — ESC telemetry, 2048 — SmartAudio, 8192 — Tramp, 32 — SmartPort, 4096 — iBUS, 16384 — RunCam camera, 512 — MAVLink.",
+  "радиомодем SiK, Bluetooth или Wi-Fi-мост, оба провода: QGroundControl и Mission Planner видят коптер на карте": "SiK radio, Bluetooth or Wi-Fi bridge, both wires: QGroundControl and Mission Planner see the copter on the map"
 }

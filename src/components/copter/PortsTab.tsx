@@ -55,6 +55,7 @@ function PortsBody() {
   const unassigned = roles.filter((r) => map[r] === 0);
   const tlmParams = map.tlm ? ["tlm_protocol", "tlm_inverted"].map((n) => board.params[n]).filter(Boolean) : [];
   const escParams = map.esc ? ["esc_sensor_halfduplex", "esc_sensor_current_offset"].map((n) => board.params[n]).filter(Boolean) : [];
+  const mavParams = map.mav ? ["mavlink_baud"].map((n) => board.params[n]).filter(Boolean) : [];
 
   return (
     <div className="copter-grid">
@@ -126,9 +127,16 @@ function PortsBody() {
           params={escParams}
         />
       )}
+      {mavParams.length > 0 && (
+        <ParamList
+          title={t("MAVLink: наземная станция")}
+          sub={t("QGroundControl или Mission Planner на ноутбуке или телефоне: горизонт, карта с домом, батарея, режим и события. Только просмотр: ARM, режимы и настройки — с пульта и из Studio. Скорость — как у модема (SiK по умолчанию 57600).")}
+          params={mavParams}
+        />
+      )}
       <div className="card wide">
         <h3>{t("Как в Betaflight")}</h3>
-        <p className="sub">{t("Те же строки понимает CLI: «serial» из diff Betaflight этой платы можно вставить как есть. Номер 0 — UART1; 64 — приёмник, 2 — GPS, 1 — MSP, 1024 — телеметрия ESC, 2048 — SmartAudio, 8192 — Tramp, 32 — SmartPort, 4096 — iBUS.")}</p>
+        <p className="sub">{t("Те же строки понимает CLI: «serial» из diff Betaflight этой платы можно вставить как есть. Номер 0 — UART1; 64 — приёмник, 2 — GPS, 1 — MSP, 1024 — телеметрия ESC, 2048 — SmartAudio, 8192 — Tramp, 32 — SmartPort, 4096 — iBUS, 16384 — камера RunCam, 512 — MAVLink.")}</p>
         <pre className="mono port-lines">{lines.join("\n")}</pre>
         <button className="btn ghost small" onClick={copy}>
           <Copy size={14} />

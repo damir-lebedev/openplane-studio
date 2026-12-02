@@ -6,7 +6,7 @@ import { assignCommands, boardRoles, boardUarts, movedRoles, portMap, roleOn, ro
 
 // Плата как SpeedyBee F405 V4: UART1…6, у UART5 только RX; приёмник UART2, MSP UART4, ESC UART5.
 function v4(values: Partial<Record<string, number>> = {}, vtxProtocol = "AUTO", tlmProtocol = "SMARTPORT"): CopterBoard {
-  const defaults: Record<string, number> = { serial_rx_uart: 2, serial_gps_uart: 0, serial_msp_uart: 4, serial_esc_uart: 5, serial_vtx_uart: 0, serial_tlm_uart: 0 };
+  const defaults: Record<string, number> = { serial_rx_uart: 2, serial_gps_uart: 0, serial_msp_uart: 4, serial_esc_uart: 5, serial_vtx_uart: 0, serial_tlm_uart: 0, serial_mavlink_uart: 0 };
   const ports = Object.entries(defaults).map(([name, def]) =>
     param(name, { group: "ports", scope: "master", min: 0, max: 8, default: def, value: values[name] ?? def, set: name in values, profiles: undefined }),
   );
@@ -30,7 +30,7 @@ describe("порты (P63)", () => {
     expect(boardUarts(b)).toHaveLength(6);
     expect(boardUarts(b)[4]).toEqual({ n: 5, rx: true, tx: false });
     const m = portMap(b);
-    expect(m).toEqual({ rx: 2, gps: 0, msp: 4, esc: 5, vtx: 0, tlm: 0, cam: 0 });
+    expect(m).toEqual({ rx: 2, gps: 0, msp: 4, esc: 5, vtx: 0, tlm: 0, cam: 0, mav: 0 });
     expect(boardRoles(b)).toContain("tlm");
     expect(roleOn(m, 4)).toBe("msp");
     expect(roleOn(m, 1)).toBeNull();
@@ -86,5 +86,18 @@ describe("порты (P63)", () => {
     const old = v4();
     const { serial_tlm_uart: _gone, ...params } = old.params;
     expect(boardRoles({ ...old, params })).not.toContain("tlm");
+  });
+
+  it("MAVLink (162): бит 512 как в Betaflight, нужны оба провода; старой прошивке роль не показываем", () => {
+    expect(serialLines(v4({ serial_mavlink_uart: 6 }))[5]).toBe("serial 5 512 115200 57600 0 115200");
+    expect(roleProblem(boardUarts(v4())[4], "mav")).toMatch(/TX/);
+    expect(roleProblem({ n: 7, rx: false, tx: true }, "mav")).toMatch(/RX/);
+    expect(assignCommands(portMap(v4()), 2, "mav")).toEqual([
+      ["serial_rx_uart", 0],
+      ["serial_mavlink_uart", 2],
+    ]);
+    const old = v4();
+    const { serial_mavlink_uart: _gone, ...params } = old.params;
+    expect(boardRoles({ ...old, params })).not.toContain("mav");
   });
 });
