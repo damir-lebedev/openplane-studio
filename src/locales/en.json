@@ -3446,5 +3446,19 @@
   "Рельеф": "Terrain",
   "Схема": "Map",
   "Снимки": "Satellite",
-  "Трек уходит ниже рельефа (на {m} м в {time}): высота или карта врут — проверьте барометр и место взлёта": "The track goes below the terrain ({m} m at {time}): the height or the map is wrong — check the barometer and the takeoff spot"
+  "Трек уходит ниже рельефа (на {m} м в {time}): высота или карта врут — проверьте барометр и место взлёта": "The track goes below the terrain ({m} m at {time}): the height or the map is wrong — check the barometer and the takeoff spot",
+  "{s} с, {mah} мА·ч, {v} м/с по земле": "{s} s, {mah} mAh, {v} m/s over ground",
+  "{v} В под нагрузкой": "{v} V under load",
+  "Банка у дома": "Cell at home",
+  "Батарея: израсходовано, путь домой, запас, остаток после посадки": "Battery: used, trip home, reserve, left after landing",
+  "Ветер и сопротивление винтов — из фильтра ориентации, неуверенность ветра считается встречной; скорость домой — gps_rescue_ground_speed, но не круче gps_rescue_max_angle.": "Wind and prop drag come from the attitude filter; wind uncertainty is counted as headwind. Speed home is gps_rescue_ground_speed, but no steeper than gps_rescue_max_angle.",
+  "Путь домой": "Trip home",
+  "Считается в полёте: нужен дом (ARM с фиксом), датчик тока и 5 с полёта. На OSD — элемент «запас до возврата» (⌂+мм:сс), при нехватке — RTH NOW там и в пульте.": "Computed in flight: needs a home point (ARM with a fix), a current sensor and 5 s of flight. On the OSD it is the 'return reserve' element (⌂+mm:ss); when it runs out, RTH NOW shows there and on the radio.",
+  "Упирается в": "Limited by",
+  "Хватит ли домой": "Enough to get home?",
+  "пора домой (RTH NOW)": "time to go home (RTH NOW)",
+  "просадка: банка под нагрузкой не ниже vbat_min_cell_voltage": "sag: cell under load must stay above vbat_min_cell_voltage",
+  "против ветра домой не долететь (NO RETURN)": "can't make it home against the wind (NO RETURN)",
+  "хватает — можно лететь дальше": "enough — you can keep flying",
+  "ёмкость: bat_capacity минус rth_energy_margin": "capacity: bat_capacity minus rth_energy_margin"
 }

@@ -13,6 +13,7 @@ import { CopterBoard, osdElements, OsdElementParam, osdMove, osdToggle, osdVisib
 import { AH_HALF, AH_ROWS, AH_SIDEBAR_H, AH_SIDEBAR_X, horizonCells } from "../../core/osdHorizon";
 import { OSD_SYSTEMS, osdCanvasNow, OsdLinkNote, osdLinkNotes, osdOutputSupported, osdOutside, osdRemapAll, osdRemapOffer, osdSystemOf, osdSystemSettings } from "../../core/osdCanvas";
 import { preflightOsd } from "../../core/preflight";
+import { reserveOsdText, returnBudgetOf } from "../../core/returnBudget";
 import { N_, t } from "../../i18n";
 import { useApp } from "../../store";
 import { NeedBoard, ParamList, useCopterBoard, useCopterLink, useCopterLive } from "./common";
@@ -61,7 +62,7 @@ const TITLES: Record<string, string> = {
 
 // Значки шрифта BF — похожими знаками (клетка — один символ, как в чипе); U+0001 в начале — значок, рисуется цветом.
 const S = "\u0001";
-const SYM = { rssi: S + "ʀ", lq: S + "ℓ", satL: S + "◂", satR: S + "▸", volt: S + "V", amp: S + "A", mah: S + "ᵐ", metre: S + "M", alt: S + "▴", fly: S + "◷", thr: S + "▮", speed: S + "»", kph: S + "ᵏ", mps: S + "ˢ", watt: S + "W", lat: S + "φ", lon: S + "λ", home: S + "↑", cross: S + "✛", on: S + "⏻", tempC: S + "°", rpm: S + "ʳ", ahDeco: S + "–", ahLeft: S + "▸", ahRight: S + "◂" };
+const SYM = { rssi: S + "ʀ", lq: S + "ℓ", satL: S + "◂", satR: S + "▸", volt: S + "V", amp: S + "A", mah: S + "ᵐ", metre: S + "M", alt: S + "▴", fly: S + "◷", thr: S + "▮", speed: S + "»", kph: S + "ᵏ", mps: S + "ˢ", watt: S + "W", lat: S + "φ", lon: S + "λ", home: S + "↑", cross: S + "✛", on: S + "⏻", tempC: S + "°", rpm: S + "ʳ", house: S + "⌂", ahDeco: S + "–", ahLeft: S + "▸", ahRight: S + "◂" };
 
 /** Клетки элемента: живые значения, если плата на связи, иначе пример. */
 function cells(key: string, live: CopterLive | null, craft: string): string[] {
@@ -123,6 +124,8 @@ function cells(key: string, live: CopterLive | null, craft: string): string[] {
       const temps = (live?.esc ?? []).map((e) => e?.[0]).filter((v): v is number => typeof v === "number");
       return [...ch(String(temps.length ? Math.max(...temps) : 45)), SYM.tempC];
     }
+    case "rth_reserve":
+      return [SYM.house, ...ch(reserveOsdText(returnBudgetOf(live)))];
     default:
       return ch(key.toUpperCase().slice(0, 6));
   }

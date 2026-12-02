@@ -267,6 +267,9 @@ export interface CopterLive {
   ovl?: "ESC" | "BATT" | "LIMIT" | "";
   /** наибольший ток на мотор за полёт, А */
   mma?: number;
+  /** запас до возврата (P17, copter/ReturnBudget.h): [вердикт OK|TURN|NORET, запас с, путь домой с,
+   * мА·ч на путь, скорость домой м/с, упор MAH|V|"", банка у дома В]; нет — нечем считать */
+  rth?: [string, number, number, number, number, string, number];
   /** EDT регуляторов (dshot_edt): [°C, В, А, статус] по моторам, null — не приходило;
    * по проводу TLM (092) — [°C, В, А, null, мА·ч] */
   esc?: (number | null)[][];

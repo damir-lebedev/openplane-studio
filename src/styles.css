@@ -2152,6 +2152,34 @@ textarea {
 }
 
 /* GPS Rescue: профиль возврата */
+.rth-reserve {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.rth-bar {
+  display: flex;
+  height: 12px;
+  margin: 8px 0 10px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--panel-2, rgba(127, 127, 127, 0.15));
+}
+.rth-bar span {
+  height: 100%;
+}
+.rth-used {
+  background: rgba(127, 127, 127, 0.45);
+}
+.rth-home {
+  background: var(--accent);
+}
+.rth-free {
+  background: var(--ok);
+}
+.rth-margin {
+  background: var(--warn);
+}
 .rescue-svg {
   width: 100%;
   height: auto;

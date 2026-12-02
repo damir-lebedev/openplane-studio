@@ -1299,6 +1299,23 @@ describe("вкладки коптера", () => {
     expect(document.querySelector(".rescue-path")?.getAttribute("d")).toMatch(/^M40\.0,/);
   });
 
+  it("GPS (P17): «Хватит ли домой» — запас из @live rth, RTH NOW, упор по просадке", () => {
+    useApp.setState({ clive: live({ gps: { fix: true, sats: 14, lat: 0, lon: 0, spd: 7, home: 600, dir: 15 } }) });
+    const { unmount } = render(<CopterView />);
+    tab("GPS");
+    const card = () => screen.getByTestId("rth-budget");
+    expect(card().textContent).toMatch(/датчик тока и 5 с полёта/);
+    unmount();
+    useApp.setState({ clive: live({ gps: { fix: true, sats: 14, lat: 0, lon: 0, spd: 7, home: 600, dir: 15 }, rth: ["TURN", -40, 100, 610, 6.2, "V", 3.42] }) });
+    render(<CopterView />);
+    tab("GPS");
+    expect(card().querySelector(".rth-reserve")?.textContent).toBe("-00:40");
+    expect(card().textContent).toMatch(/пора домой \(RTH NOW\)/);
+    expect(card().textContent).toMatch(/100 с, 610 мА·ч, 6\.2 м\/с по земле/);
+    expect(card().textContent).toMatch(/vbat_min_cell_voltage/);
+    expect(card().textContent).toMatch(/3\.42 В под нагрузкой/);
+  });
+
   it("GPS (137): карта — дом в центре, путь из @live, линия возврата, геозабор", () => {
     withGeofence("ON");
     render(<CopterView />);

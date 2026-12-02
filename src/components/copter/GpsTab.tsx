@@ -9,6 +9,7 @@ import { CopterBoard, num, rescuePath, tabParams } from "../../core/copterParams
 import { geofenceOf } from "../../core/geofence";
 import { BLIND_PHASE_TEXT } from "../../core/gpsSpoof";
 import { homeMapScale, homeTrack, HomeTrack, zonesFromHome } from "../../core/homeMap";
+import { budgetBar, reserveClock, returnBudgetOf, RTH_LIMIT_TEXT, RTH_VERDICT_TEXT } from "../../core/returnBudget";
 import { N_, t } from "../../i18n";
 import { NeedBoard, ParamList, useCopterBoard, useCopterLive } from "./common";
 
@@ -50,6 +51,7 @@ function GpsBody() {
   return (
     <div className="copter-grid">
       <NowCard live={live} />
+      <ReturnBudgetCard board={board} live={live} />
       <HomeMapCard board={board} live={live} />
       <div className="card">
         <h3>{t("Возврат по потере связи")}</h3>
@@ -97,6 +99,58 @@ function NowCard({ live }: { live: CopterLive | null }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** P17: хватит ли домой — запас сверх пути GPS Rescue с ветром, мА·ч и просадкой. */
+function ReturnBudgetCard({ board, live }: { board: CopterBoard; live: CopterLive | null }) {
+  const v = returnBudgetOf(live);
+  const capacity = num(board, "bat_capacity", 0) || num(board, "battery_mah", 0);
+  const bar = v?.limit === "MAH" ? budgetBar(v, live?.mah, capacity, num(board, "rth_energy_margin", 5)) : null;
+  const tone = v?.verdict === "OK" ? (v.reserveS < 60 ? " warn-text" : " ok-text") : v ? " warn-text" : "";
+  return (
+    <div className="card" data-testid="rth-budget">
+      <h3>{t("Хватит ли домой")}</h3>
+      {!v ? (
+        <p className="sub">
+          {t("Считается в полёте: нужен дом (ARM с фиксом), датчик тока и 5 с полёта. На OSD — элемент «запас до возврата» (⌂+мм:сс), при нехватке — RTH NOW там и в пульте.")}
+        </p>
+      ) : (
+        <>
+          <div className={`rth-reserve mono${tone}`}>{v.verdict === "NORET" ? "WIND" : reserveClock(v.reserveS)}</div>
+          <p className={`sub${tone}`}>{t(RTH_VERDICT_TEXT[v.verdict])}</p>
+          {bar && (
+            <div className="rth-bar" role="img" aria-label={t("Батарея: израсходовано, путь домой, запас, остаток после посадки")}>
+              <span className="rth-used" style={{ width: `${bar.used * 100}%` }} />
+              <span className="rth-home" style={{ width: `${bar.home * 100}%` }} />
+              <span className="rth-free" style={{ width: `${bar.reserve * 100}%` }} />
+              <span className="rth-margin" style={{ width: `${bar.margin * 100}%` }} />
+            </div>
+          )}
+          {v.verdict !== "NORET" && (
+            <div className="kv">
+              <span>{t("Путь домой")}</span>
+              <span className="mono">{t("{s} с, {mah} мА·ч, {v} м/с по земле", { s: Math.round(v.homeS), mah: Math.round(v.homeMah), v: v.homeSpeed.toFixed(1) })}</span>
+              {v.limit && (
+                <>
+                  <span>{t("Упирается в")}</span>
+                  <span className="mono">{t(RTH_LIMIT_TEXT[v.limit])}</span>
+                </>
+              )}
+              {v.endCell > 0 && (
+                <>
+                  <span>{t("Банка у дома")}</span>
+                  <span className="mono">{t("{v} В под нагрузкой", { v: v.endCell.toFixed(2) })}</span>
+                </>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      <p className="hint">
+        {t("Ветер и сопротивление винтов — из фильтра ориентации, неуверенность ветра считается встречной; скорость домой — gps_rescue_ground_speed, но не круче gps_rescue_max_angle.")}
+      </p>
     </div>
   );
 }
