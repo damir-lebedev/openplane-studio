@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { api, errorText, inTauri, LogFile } from "../../api";
 import { assignFlight, BatteryBook, emptyBook, guessPack } from "../../core/batteries";
-import { dedupe, entryFromFlight, fmtFlown, LogEntry, toCsv, totals } from "../../core/logbook";
+import { dedupe, entryFromFlight, fmtFlown, fmtReserve, LogEntry, toCsv, totals } from "../../core/logbook";
 import { fmtDist, logbookHtml } from "../../core/logbookPrint";
 import { dueCount, emptyMaint, MaintBook, maintenance } from "../../core/maintenance";
 import { locale, t } from "../../i18n";
@@ -313,6 +313,12 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                       · {e.irMohm.toFixed(0)} {t("мОм")}
                     </small>
                   ) : null}
+                  {e.rthMinS != null ? (
+                    <small className="muted" title={t("Наименьший запас до дома за полёт: сколько ещё можно было лететь и вернуться")}>
+                      {" "}
+                      · ⌂{fmtReserve(e.rthMinS)}
+                    </small>
+                  ) : null}
                 </span>
                 <span onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
                   <PackPick entry={e} book={book} onChange={setBook} />
@@ -322,7 +328,12 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                   {e.rescue > 0 && <i className="badge warn">RESCUE{e.rescue > 1 ? ` ×${e.rescue}` : ""}</i>}
                   {e.crash > 0 && <i className="badge err">{t("авария")}</i>}
                   {e.overload > 0 && <i className="badge warn">{t("перегрузка")}</i>}
-                  {!e.failsafe && !e.rescue && !e.crash && !e.overload && <span className="muted">—</span>}
+                  {(e.rthNow ?? 0) > 0 && (
+                    <i className="badge warn" title={t("Запас до дома кончался: батареи на возврат было впритык или ветер не пускал")}>
+                      RTH NOW{(e.rthNow ?? 0) > 1 ? ` ×${e.rthNow}` : ""}
+                    </i>
+                  )}
+                  {!e.failsafe && !e.rescue && !e.crash && !e.overload && !e.rthNow && <span className="muted">—</span>}
                 </span>
               </div>
             ))}

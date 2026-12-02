@@ -7,7 +7,20 @@ import { describe, expect, it } from "vitest";
 
 import { summarize } from "./bbanalysis";
 import { decodeFlight, Flight, FlightEvent } from "./blackbox";
-import { batteryResistance, dedupe, entryFromFlight, flightWear, fmtFlown, gpsStart, LogEntry, maxDistance, toCsv, totals } from "./logbook";
+import {
+  batteryResistance,
+  dedupe,
+  entryFromFlight,
+  flightWear,
+  fmtFlown,
+  fmtReserve,
+  gpsStart,
+  LogEntry,
+  maxDistance,
+  returnReserve,
+  toCsv,
+  totals,
+} from "./logbook";
 
 const bytes = new Uint8Array(readFileSync(fileURLToPath(new URL("./__fixtures__/copter_flight_head.bbl", import.meta.url))));
 const file = {
@@ -91,6 +104,28 @@ describe("журнал пилота (P13)", () => {
     expect(e.escTempC).toBe(71);
     const noTemp = withEvents({ ...f0, events: [] }, [{ t: f0.start + 60, text: "ТО: вибрации 8.0 °/с", kind: "other" }]);
     expect(flightWear(noTemp)).toEqual({ vibDps: 8, escTempC: null });
+  });
+
+  it("запас до дома (P17b): наименьший — из итога при DISARM, RTH NOW — по итогу или по событиям", () => {
+    const f0 = decodeFlight(bytes);
+    expect(returnReserve({ ...f0, events: [] })).toEqual({ rthMinS: null, rthNow: 0 });
+    const ev = (dt: number, text: string): FlightEvent => ({ t: f0.start + dt, text, kind: "other" });
+    const f = withEvents({ ...f0, events: [] }, [
+      ev(40, "запас до дома: RTH NOW -00:12 — не хватает 60 мА·ч, на возврат 700 мА·ч за 130 с (ёмкость)"),
+      ev(45, "запас до дома: снова есть +00:15"),
+      ev(90, "запас до дома: наименьший -01:05 (-310 мА·ч), RTH NOW: 2"),
+    ]);
+    expect(returnReserve(f)).toEqual({ rthMinS: -65, rthNow: 2 });
+    const e = entryFromFlight(f, file);
+    expect(e.rthMinS).toBe(-65);
+    expect(e.rthNow).toBe(2);
+    // запись оборвалась до DISARM — считаем по событиям
+    const cut = withEvents({ ...f0, events: [] }, [ev(40, "запас до дома: NO RETURN — против ветра не долететь (33.0 м/с относительно воздуха)")]);
+    expect(returnReserve(cut)).toEqual({ rthMinS: null, rthNow: 1 });
+    const ok = withEvents({ ...f0, events: [] }, [ev(90, "запас до дома: наименьший +03:20 (450 мА·ч), RTH NOW: 0")]);
+    expect(returnReserve(ok)).toEqual({ rthMinS: 200, rthNow: 0 });
+    expect(fmtReserve(-65)).toBe("-01:05");
+    expect(fmtReserve(200)).toBe("+03:20");
   });
 
   it("сопротивление батареи — из события при DISARM (последнее за запись), напряжение перед полётом", () => {

@@ -38,6 +38,10 @@ export interface LogEntry {
   vibDps?: number | null;
   /** наибольшая температура регуляторов за полёт, °C (событие «ТО: …», P15) */
   escTempC?: number | null;
+  /** наименьший запас до дома за полёт, с (< 0 — не хватало; событие «запас до дома: наименьший …», P17b) */
+  rthMinS?: number | null;
+  /** сколько раз за полёт было RTH NOW / NO RETURN */
+  rthNow?: number;
   modes: string[];
   failsafe: number;
   rescue: number;
@@ -100,6 +104,27 @@ function gyroVibration(f: Flight): number | null {
     n++;
   }
   return n >= 500 ? Math.sqrt(sum / n) : null;
+}
+
+const RTH_MIN = /^запас до дома: наименьший ([+-])(\d+):(\d\d)(?: \([^)]*\), RTH NOW: (\d+))?/;
+
+/**
+ * Запас до дома за полёт (P17b): коптер с GPS и датчиком тока пишет при
+ * DISARM «запас до дома: наименьший -00:40 (…), RTH NOW: 1»; в полёте —
+ * «запас до дома: RTH NOW …» / «NO RETURN …» при каждом входе.
+ */
+export function returnReserve(f: Flight): { rthMinS: number | null; rthNow: number } {
+  let rthMinS: number | null = null;
+  let summary: number | null = null;
+  let rthNow = 0;
+  for (const e of f.events) {
+    const m = RTH_MIN.exec(e.text);
+    if (m) {
+      rthMinS = (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
+      if (m[4] !== undefined) summary = Number(m[4]);
+    } else if (/^запас до дома: (RTH NOW|NO RETURN)/.test(e.text)) rthNow++;
+  }
+  return { rthMinS, rthNow: summary ?? rthNow };
 }
 
 const GPS_TIME = /^GPS время: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC$/;
@@ -200,6 +225,7 @@ export function entryFromFlight(f: Flight, file: FileMeta, craft = "", s: Summar
     startVolts: firstV || null,
     irMohm: batteryResistance(f),
     ...flightWear(f),
+    ...returnReserve(f),
     modes: s.modes,
     ...countEvents(f),
   };
@@ -266,6 +292,12 @@ export function totals(entries: LogEntry[]): Totals {
 }
 
 /** Часы и минуты налёта: «2 ч 05 мин», «14 мин», «40 с». */
+/** Запас до дома, как на OSD: «+03:20», «-00:40». */
+export function fmtReserve(s: number): string {
+  const a = Math.abs(Math.round(s));
+  return `${s < 0 ? "-" : "+"}${String(Math.floor(a / 60) % 100).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+}
+
 export function fmtFlown(s: number, units = { h: "ч", m: "мин", s: "с" }): string {
   const total = Math.round(s);
   if (total < 60) return `${total} ${units.s}`;
