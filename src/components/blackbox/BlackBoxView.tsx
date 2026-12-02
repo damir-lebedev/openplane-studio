@@ -31,6 +31,7 @@ import { locale, t } from "../../i18n";
 import { useApp } from "../../store";
 import { useBb } from "./bbstore";
 import { decode } from "./decode";
+import { FlightMap } from "./FlightMap";
 import { Logbook } from "./Logbook";
 import { formatTime } from "./draw";
 import { COLORS, COPTER_DEFAULT, COPTER_PANELS, customPanel, MODE_COLORS, PanelDef, PLANE_DEFAULT, PLANE_PANELS } from "./panels";
@@ -688,6 +689,7 @@ export function BlackBoxView() {
         <div className="bb-main">
           <Timeline flight={flight} />
           <Transport flight={flight} />
+          <FlightMap flight={flight} />
           <div className="bb-charts">
             {panels.map((p) => (
               <TimeChart

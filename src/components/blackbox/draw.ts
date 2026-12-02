@@ -27,10 +27,11 @@ export function formatNumber(v: number, step: number): string {
 
 export function formatTime(t: number, step = 1): string {
   const sign = t < 0 ? "−" : "";
-  const a = Math.abs(t);
+  const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
+  // округлить до знака заранее: 119.8 с при шаге 1 — «2:00», а не «1:60»
+  const a = Math.round(Math.abs(t) * 10 ** digits) / 10 ** digits;
   const m = Math.floor(a / 60);
   const s = a - m * 60;
-  const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
   const sec = s.toFixed(digits).padStart(digits ? digits + 3 : 2, "0");
   return m ? `${sign}${m}:${sec}` : `${sign}${s.toFixed(digits)}`;
 }

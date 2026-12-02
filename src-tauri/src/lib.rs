@@ -14,6 +14,7 @@ mod radio;
 mod setup;
 mod sitl;
 mod source;
+mod tiles;
 mod system;
 mod update;
 #[cfg(target_os = "android")]
@@ -241,6 +242,20 @@ async fn text_export(name: String, text: String) -> Res<String> {
         Ok(out)
     })
     .await
+}
+
+/// Тайл карты (P16): из кэша на диске или скачать; двоичным ответом.
+#[tauri::command]
+async fn map_tile(app: AppHandle, source: String, z: u32, x: u32, y: u32, offline: bool) -> Res<tauri::ipc::Response> {
+    let root = util::cache_dir(&app)?;
+    blocking(move || tiles::get(&root, &source, z, x, y, offline).map(tauri::ipc::Response::new)).await
+}
+
+/// Размер кэша карты, байт.
+#[tauri::command]
+async fn map_cache_size(app: AppHandle) -> Res<u64> {
+    let root = util::cache_dir(&app)?;
+    blocking(move || Ok(tiles::cache_size(&root))).await
 }
 
 /// Страница для печати (журнал пилота) — в «Загрузки» и сразу в браузер: там
@@ -595,6 +610,8 @@ pub fn run() {
             text_read,
             text_export,
             print_export,
+            map_tile,
+            map_cache_size,
             devices_list,
             board_identity,
             board_bootloader,

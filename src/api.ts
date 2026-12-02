@@ -459,6 +459,10 @@ export const api = {
   textExport: (name: string, text: string) => invoke<string>("text_export", { name, text }),
   /** страница .html в «Загрузки» и в браузер — печать и PDF; возвращает путь */
   printExport: (name: string, html: string) => invoke<string>("print_export", { name, html }),
+  /** тайл карты (osm/topo/sat/dem) из кэша или из сети; offline — только кэш */
+  mapTile: (source: string, z: number, x: number, y: number, offline = false) =>
+    invoke<ArrayBuffer>("map_tile", { source, z, x, y, offline }),
+  mapCacheSize: () => invoke<number>("map_cache_size"),
   devicesList: () => invoke<Device[]>("devices_list"),
   boardIdentity: (port: string, stm32: boolean) => invoke<Identity | null>("board_identity", { port, stm32 }),
   boardBootloader: (port: string) => invoke<void>("board_bootloader", { port }),
