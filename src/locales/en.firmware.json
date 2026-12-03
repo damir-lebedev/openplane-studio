@@ -355,5 +355,6 @@
  "чувствительность стиков, %": "stick rates, %",
  "шасси с колёсами": "wheeled landing gear",
  "шина гироскопа": "gyro bus",
- "элероны на двух сервах": "ailerons on two servos"
+ "элероны на двух сервах": "ailerons on two servos",
+ "OSD в видео (чип AT7456E на плате — Matek H743; telemetry/PlaneOsd.h):\nгоризонт со шкалами, высота мигает выше OSD_ALT_ALARM_M, израсходованные\nмА·ч — больше OSD_CAP_ALARM_MAH (0 — не мигать).": "OSD in the video (AT7456E chip on the board — Matek H743; telemetry/PlaneOsd.h):\nhorizon with side scales, altitude blinks above OSD_ALT_ALARM_M, consumed\nmAh — above OSD_CAP_ALARM_MAH (0 — no blinking)."
 }
