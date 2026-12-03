@@ -9,6 +9,7 @@ import { Proc, ProcKind, PROC_KEY, procLine, procStart } from "./core/live";
 import { Manifest } from "./core/manifest";
 import { switchLanguage, t } from "./i18n";
 import { throttleLatest } from "./core/throttle";
+import { appendFlight, sampleFromCopter, sampleFromPlane, TlmFlight, TlmRecorder } from "./core/tlmFlights";
 import { findTemplate, fromTemplate } from "./core/templates";
 import { checkOnStart, checkSourceOnStart, shouldOffer, shouldOfferSource, SourceState, UpdateState } from "./core/update";
 import {
@@ -201,6 +202,8 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 /** Живые кадры на телефоне — не чаще раза в столько мс (4 Гц: слабому Android хватает, P51). */
 export const LIVE_PHONE_MS = 250;
 let eventsBound = false;
+/** P13c: запись полётов по телеметрии — по одному на порт (симулятор не пишется) */
+const recorders = new Map<string, TlmRecorder>();
 let unlistenUpdate: (() => void) | null = null;
 let procTimer: ReturnType<typeof setInterval> | null = null;
 const querying = new Set<string>();
@@ -287,6 +290,7 @@ export const useApp = create<AppState>((set, get) => ({
     } catch (e) {
       set({ ready: true, manifestError: errorText(e) });
     }
+    const saveTlmFlight = (f: TlmFlight) => void get().saveSettings({ tlmFlights: appendFlight(get().settings.tlmFlights, f) });
     if (!eventsBound) {
       eventsBound = true;
       // Телефону — 4 перерисовки в секунду вместо каждого кадра платы (P51); компьютеру — все.
@@ -294,9 +298,22 @@ export const useApp = create<AppState>((set, get) => ({
       const setClive = throttleLatest((data: CopterLive) => set({ clive: data, cliveAt: Date.now() }), liveMs);
       const setLive = throttleLatest((data: LiveFrame) => set({ live: data, liveAt: Date.now() }), liveMs);
       void onBoardEvents({
-        live: (_port, data) => {
-          if ("motors" in (data as object) && "state" in (data as object)) setClive(data as unknown as CopterLive);
+        live: (port, data) => {
+          const copter = "motors" in (data as object) && "state" in (data as object);
+          if (copter) setClive(data as unknown as CopterLive);
           else setLive(data);
+          if (isSimPort(port)) return;
+          let rec = recorders.get(port);
+          if (!rec) {
+            rec = new TlmRecorder(() => {
+              const s = get();
+              const p = copter ? s.currentCopter() : s.planes.find((x) => x.id === s.currentId) ?? null;
+              return { vehicle: copter ? "copter" : "plane", craftId: p?.id ?? "", craft: p?.name ?? "" };
+            });
+            recorders.set(port, rec);
+          }
+          const done = rec.feed(copter ? sampleFromCopter(data as unknown as CopterLive) : sampleFromPlane(data), Date.now());
+          if (done) saveTlmFlight(done);
         },
         msg: (_port, kind, data) => set((s) => ({ copterBoard: applyMessage(s.copterBoard, kind, data) })),
         fc: (port, data) => set((s) => ({ fc: { ...s.fc, [port]: data } })),
@@ -326,14 +343,21 @@ export const useApp = create<AppState>((set, get) => ({
             return { consoleLines: lines, consoleSeq: s.consoleSeq + 1, proc };
           }),
         noLive: (port) => set((s) => (s.link.port === port ? { link: { ...s.link, noLive: true } } : {})),
-        link: (st) =>
+        link: (st) => {
+          if (st.state !== "open")
+            for (const [port, rec] of recorders) {
+              const done = rec.cut();
+              if (done) saveTlmFlight(done);
+              recorders.delete(port);
+            }
           set((s) => ({
             link: { ...s.link, port: st.state === "open" ? st.port : s.link.port, state: st.state === "open" ? "open" : st.state === "error" ? "error" : "idle", error: st.error ?? undefined },
             live: st.state === "open" ? s.live : null,
             clive: st.state === "open" ? s.clive : null,
             copterBoard: st.state === "open" ? s.copterBoard : emptyBoard(),
             proc: st.state !== "open" && s.proc?.state === "run" ? { ...s.proc, state: "fail", text: t("связь с платой пропала") } : s.proc,
-          })),
+          }));
+        },
       });
     }
     if (!pollTimer) {

@@ -697,6 +697,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lb-tlm svg {
+  vertical-align: -1px;
+}
+.lb-drop {
+  margin-left: 4px;
+  padding: 0 3px;
+  line-height: 1;
+  border: none;
+  background: none;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+.lb-row:hover .lb-drop,
+.lb-drop:focus-visible {
+  opacity: 0.7;
+}
 .lb-events {
   display: flex;
   flex-wrap: wrap;

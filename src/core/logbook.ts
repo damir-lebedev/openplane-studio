@@ -15,8 +15,8 @@ export interface LogEntry {
   file: string;
   /** начало записи, мс UTC */
   date: number;
-  /** откуда дата: часы GPS на борту или время файла на ПК */
-  dateSource: "gps" | "file";
+  /** откуда дата: часы GPS на борту, время файла на ПК или часы ПК во время полёта (телеметрия, P13c) */
+  dateSource: "gps" | "file" | "tlm";
   craft: string;
   vehicle: "copter" | "plane";
   board: string;
@@ -47,6 +47,8 @@ export interface LogEntry {
   rescue: number;
   crash: number;
   overload: number;
+  /** полёт из телеметрии: связь с бортом пропала в ARM — конец неизвестен (P13c) */
+  cut?: boolean;
 }
 
 const BATTERY_R = /^батарея: R=([\d.]+) мОм/;

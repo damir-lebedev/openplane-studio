@@ -13,6 +13,7 @@ import type { RadioLog } from "./core/findLost";
 import type { PilotLearn } from "./core/tips";
 import type { BatteryBook } from "./core/batteries";
 import type { MaintBook } from "./core/maintenance";
+import type { TlmFlight } from "./core/tlmFlights";
 import type { UpdateAsset, UpdateInfo } from "./core/update";
 import { FirmwareConfig, FlashRecord, PlaneProject } from "./core/project";
 
@@ -86,6 +87,8 @@ export interface Settings {
   batteries?: BatteryBook;
   /** ТО бортов: свои интервалы и отметки «Сделано» (P15, core/maintenance.ts) */
   maintenance?: MaintBook;
+  /** полёты, записанные Studio по живой телеметрии без чёрного ящика (P13c, core/tlmFlights.ts) */
+  tlmFlights?: TlmFlight[];
 }
 
 export interface Device {

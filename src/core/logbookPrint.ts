@@ -62,6 +62,7 @@ export function logbookHtml(entries: LogEntry[], title: string, now = Date.now()
   const date = (ms: number) => new Date(ms).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
   const u = units();
   const fromFile = entries.some((e) => e.dateSource === "file");
+  const fromTlm = entries.some((e) => e.dateSource === "tlm");
 
   const crafts = sum.crafts
     .map(
@@ -79,7 +80,7 @@ export function logbookHtml(entries: LogEntry[], title: string, now = Date.now()
       const ev = eventsText(e);
       return (
         `<tr><td>${esc(date(e.date))}${e.dateSource === "file" ? ' <span class="muted">≈</span>' : ""}</td>` +
-        `<td>${esc(e.craft || "—")} <span class="muted">#${e.number}</span></td>` +
+        `<td>${esc(e.craft || "—")} <span class="muted">${e.dateSource === "tlm" ? "TLM" : `#${e.number}`}</span></td>` +
         `<td class="n">${esc(fmtFlown(e.armedS, u))}</td>` +
         `<td class="n">${e.maxAltM === null ? "—" : `${e.maxAltM.toFixed(0)} ${esc(t("м"))}`}</td>` +
         `<td class="n">${esc(fmtDist(e.maxDistM))}</td>` +
@@ -124,6 +125,7 @@ ${rows}
 </tbody>
 </table>
 ${fromFile ? `<p class="note">≈ ${esc(t("На борту не было GPS-времени: дата — когда файл сохранён на ПК"))}</p>` : ""}
+${fromTlm ? `<p class="note">TLM — ${esc(t("полёт записан Studio по телеметрии, без чёрного ящика"))}</p>` : ""}
 <div class="sign"><div>${esc(t("Пилот"))}</div><div>${esc(t("Подпись"))}</div><div>${esc(t("Дата"))}</div></div>
 <script>addEventListener("load", function () { setTimeout(function () { print(); }, 300); });</script>
 </body>

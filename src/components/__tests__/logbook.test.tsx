@@ -38,6 +38,7 @@ vi.mock("../../api", async (orig) => {
 const { useApp } = await import("../../store");
 const { Logbook } = await import("../blackbox/Logbook");
 const { blankCopter } = await import("../../core/copter");
+const { TlmRecorder } = await import("../../core/tlmFlights");
 
 afterEach(() => {
   cleanup();
@@ -147,5 +148,23 @@ describe("журнал пилота (P13)", () => {
     fireEvent.click(screen.getByText("Всё обслужено"));
     await waitFor(() => expect(useApp.getState().settings.maintenance?.done).toHaveLength(4));
     expect(screen.queryAllByText(/ТО не отмечали/)).toHaveLength(0);
+  });
+  it("P13c: полёт из телеметрии — строкой TLM рядом с ящиком, «связь пропала», убрать из журнала", async () => {
+    const quad = { ...blankCopter(null, "Семёрка"), id: "quad-7" };
+    const rec = new TlmRecorder(() => ({ vehicle: "copter", craftId: "quad-7", craft: "старое имя" }));
+    const t0 = 5e12; // позже любого ящика — не тот же полёт
+    for (let i = 0; i <= 900; i++) rec.feed({ arm: true, fs: false, mode: "ANGLE", alt: i / 10, dist: i, volts: 24, amps: 20, mah: i, rescue: false, rthS: null, rthNow: false }, t0 + i * 100);
+    const f = rec.cut()!;
+    useApp.setState({ copters: [quad], planes: [], settings: { tlmFlights: [f] } });
+    const open = vi.fn();
+    render(<Logbook onOpen={open} />);
+    await waitFor(() => expect(document.querySelectorAll(".lb-row:not(.lb-head)")).toHaveLength(2));
+    expect(screen.getByText("TLM")).toBeTruthy();
+    expect(screen.getByText("связь пропала")).toBeTruthy();
+    fireEvent.click(screen.getByText("TLM"));
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(document.querySelector(".lb-drop")!);
+    await waitFor(() => expect(useApp.getState().settings.tlmFlights).toHaveLength(0));
+    await waitFor(() => expect(document.querySelectorAll(".lb-row:not(.lb-head)")).toHaveLength(1));
   });
 });

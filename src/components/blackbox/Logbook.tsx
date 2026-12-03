@@ -5,8 +5,10 @@
 // размер и время файла), так что второй раз журнал открывается сразу.
 // P14: у полёта — своя батарея (выбор в строке), вкладка «Батареи» —
 // реестр, износ и прогноз (Batteries.tsx, хранится в настройках Studio).
+// P13c: полёты, которые Studio записала по живой телеметрии (без ящика), —
+// строками с пометкой TLM; тот же полёт из ящика их прячет.
 
-import { BatteryFull, BookOpen, Download, MapPin, Mountain, Printer, Timer, Wrench } from "lucide-react";
+import { BatteryFull, BookOpen, Download, MapPin, Mountain, Printer, Radio, Timer, Wrench, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { api, errorText, inTauri, LogFile } from "../../api";
@@ -14,6 +16,7 @@ import { assignFlight, BatteryBook, emptyBook, guessPack } from "../../core/batt
 import { dedupe, entryFromFlight, fmtFlown, fmtReserve, LogEntry, toCsv, totals } from "../../core/logbook";
 import { fmtDist, logbookHtml } from "../../core/logbookPrint";
 import { dueCount, emptyMaint, MaintBook, maintenance } from "../../core/maintenance";
+import { entryFromTlm, mergeTlm, tlmKey } from "../../core/tlmFlights";
 import { locale, t } from "../../i18n";
 import { useApp } from "../../store";
 import { Batteries } from "./Batteries";
@@ -156,7 +159,14 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
     };
   }, [files, names]);
 
-  const all = useMemo(() => dedupe(entries), [entries]);
+  const tlmSaved = useApp((s) => s.settings.tlmFlights);
+  const tlm = useMemo(() => (tlmSaved ?? []).map((f) => entryFromTlm(f, names)), [tlmSaved, names]);
+  const all = useMemo(() => dedupe(mergeTlm(entries, tlm)), [entries, tlm]);
+  const dropTlm = (key: string) => void saveSettings({ tlmFlights: (tlmSaved ?? []).filter((f) => tlmKey(f) !== key) });
+  const openRow = (e: LogEntry) => {
+    if (e.dateSource === "tlm") toast("info", t("Полёт записан по телеметрии — файла чёрного ящика у него нет"));
+    else onOpen(e.path, e.file);
+  };
   const sum = useMemo(() => totals(all), [all]);
   const service = useMemo(() => maintenance(maint, all), [maint, all]);
   const due = dueCount(service);
@@ -280,9 +290,9 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                 className="lb-row"
                 role="button"
                 tabIndex={0}
-                onClick={() => onOpen(e.path, e.file)}
-                onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.path, e.file)}
-                title={e.file}
+                onClick={() => openRow(e)}
+                onKeyDown={(ev) => ev.key === "Enter" && openRow(e)}
+                title={e.dateSource === "tlm" ? t("Записано Studio по телеметрии, без чёрного ящика") : e.file}
               >
                 <span>
                   {fmtDate(e.date)}
@@ -294,7 +304,26 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                   )}
                 </span>
                 <span className="lb-name">
-                  {e.craft} <small className="muted">#{e.number}</small>
+                  {e.craft}{" "}
+                  {e.dateSource === "tlm" ? (
+                    <>
+                      <small className="muted lb-tlm">
+                        <Radio size={11} /> TLM
+                      </small>
+                      <button
+                        className="lb-drop"
+                        title={t("Убрать из журнала (например, проверка моторов на столе)")}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          dropTlm(e.key);
+                        }}
+                      >
+                        <X size={11} />
+                      </button>
+                    </>
+                  ) : (
+                    <small className="muted">#{e.number}</small>
+                  )}
                 </span>
                 <span>{fmtFlown(e.armedS, units())}</span>
                 <span>{e.maxAltM === null ? "—" : `${e.maxAltM.toFixed(0)} ${t("м")}`}</span>
@@ -328,12 +357,17 @@ export function Logbook({ onOpen }: { onOpen: (path: string, name: string) => vo
                   {e.rescue > 0 && <i className="badge warn">RESCUE{e.rescue > 1 ? ` ×${e.rescue}` : ""}</i>}
                   {e.crash > 0 && <i className="badge err">{t("авария")}</i>}
                   {e.overload > 0 && <i className="badge warn">{t("перегрузка")}</i>}
+                  {e.cut && (
+                    <i className="badge warn" title={t("Связь с бортом пропала в воздухе: налёт — до последнего кадра телеметрии")}>
+                      {t("связь пропала")}
+                    </i>
+                  )}
                   {(e.rthNow ?? 0) > 0 && (
                     <i className="badge warn" title={t("Запас до дома кончался: батареи на возврат было впритык или ветер не пускал")}>
                       RTH NOW{(e.rthNow ?? 0) > 1 ? ` ×${e.rthNow}` : ""}
                     </i>
                   )}
-                  {!e.failsafe && !e.rescue && !e.crash && !e.overload && !e.rthNow && <span className="muted">—</span>}
+                  {!e.failsafe && !e.rescue && !e.crash && !e.overload && !e.rthNow && !e.cut && <span className="muted">—</span>}
                 </span>
               </div>
             ))}
