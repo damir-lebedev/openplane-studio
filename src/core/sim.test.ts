@@ -2,10 +2,18 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import {
+  applyEnds,
+  bindingKeys,
+  clearEnds,
   crashText,
   defaultRadioMap,
+  extendEnds,
   gamepadChannels,
+  gamepadKnobs,
   gamepadToggles,
+  knobStart,
+  lastEvent,
+  simEvent,
   hudMode,
   keyboardChannels,
   keyboardStep,
@@ -22,7 +30,7 @@ import {
 
 const pad = (axes: number[], pressed: number[] = []) => ({
   axes,
-  buttons: Array.from({ length: 12 }, (_, i) => ({ pressed: pressed.includes(i), value: pressed.includes(i) ? 1 : 0 })),
+  buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i), value: pressed.includes(i) ? 1 : 0 })),
 });
 
 describe("каналы пульта для симулятора", () => {
@@ -41,9 +49,9 @@ describe("каналы пульта для симулятора", () => {
   });
 
   it("геймпад Mode 2: левый стик — газ и рысканье, A — ARM, кнопки — режимы", () => {
-    let t = { arm: false, mode: "ANGLE" as const } as { arm: boolean; mode: "ANGLE" | "ALTHOLD" | "ACRO" };
+    let t = { arm: false, mode: "ANGLE" as const, swB: false, swD: false } as Parameters<typeof gamepadToggles>[0];
     t = gamepadToggles(t, pressedEdges([true, false, false, true], [false, false, false, false]));
-    expect(t).toEqual({ arm: true, mode: "ALTHOLD" });
+    expect(t).toEqual({ arm: true, mode: "ALTHOLD", swB: false, swD: false });
     const ch = gamepadChannels(pad([0.03, 1, 0.5, -1]), t);
     expect(ch[2]).toBe(1000); // стик газа вниз
     expect(ch[3]).toBe(1500); // мёртвая зона рысканья
@@ -54,7 +62,7 @@ describe("каналы пульта для симулятора", () => {
   });
 
   it("клавиатура: газ держится, ARM сбрасывает газ, стрелки к центру", () => {
-    let k = { throttle: 0.4, toggles: { arm: false, mode: "ANGLE" as const } } as Parameters<typeof keyboardStep>[0];
+    let k = { throttle: 0.4, toggles: { arm: false, mode: "ANGLE" as const, swB: false, swD: false }, knobs: [0, 0] } as Parameters<typeof keyboardStep>[0];
     k = keyboardToggle(k, "Space");
     expect(k.toggles.arm).toBe(true);
     expect(k.throttle).toBe(0);
@@ -65,6 +73,91 @@ describe("каналы пульта для симулятора", () => {
     expect(ch[1]).toBe(1800);
     expect(keyboardChannels(k, new Set())[1]).toBe(1500);
     expect(rcCommand([1500, 1000.4])).toBe("sim rc 1500,1000");
+  });
+
+  it("клавиатура: Shift — полный ход, B/N — SwB/SwD, [ ] ; ' — крутилки", () => {
+    let k = { throttle: 0, toggles: { arm: false, mode: "ALTHOLD" as const, swB: false, swD: false }, knobs: [0, 0] } as Parameters<typeof keyboardStep>[0];
+    expect(keyboardChannels(k, new Set(["ArrowRight"]))[0]).toBe(1800);
+    expect(keyboardChannels(k, new Set(["ArrowRight", "ShiftLeft"]))[0]).toBe(2000);
+    expect(keyboardChannels(k, new Set(["KeyD", "ShiftRight"]))[3]).toBe(2000);
+    expect(keyboardChannels(k, new Set(["ArrowDown", "ShiftLeft"]))[1]).toBe(1000);
+    k = keyboardToggle(k, "KeyB");
+    k = keyboardToggle(k, "KeyN");
+    let ch = keyboardChannels(k, new Set());
+    expect([ch[5], ch[7]]).toEqual([2000, 2000]);
+    k = keyboardToggle(k, "KeyN");
+    expect(keyboardChannels(k, new Set())[7]).toBe(1000);
+    // крутилки: полный ход за 2 с, держатся
+    k = keyboardStep(k, new Set(["BracketRight", "Semicolon"]), 0.5);
+    ch = keyboardChannels(k, new Set());
+    expect(ch[8]).toBe(1750);
+    expect(ch[9]).toBe(1250);
+    k = keyboardStep(k, new Set(["BracketRight"]), 5);
+    expect(keyboardChannels(k, new Set())[8]).toBe(2000);
+  });
+
+  it("геймпад: LB/RB — SwB/SwD, крестовина — крутилки", () => {
+    let t = { arm: false, mode: "ALTHOLD" as const, swB: false, swD: false } as Parameters<typeof gamepadToggles>[0];
+    t = gamepadToggles(t, [4, 5]);
+    expect([t.swB, t.swD]).toEqual([true, true]);
+    const knobs = gamepadKnobs([0, 0], pad([0, 0, 0, 0], [15, 13]), 0.5);
+    expect(knobs).toEqual([0.5, -0.5]);
+    const ch = gamepadChannels(pad([0, 0, 0, 0]), t, knobs);
+    expect([ch[5], ch[7], ch[8], ch[9]]).toEqual([2000, 2000, 1750, 1250]);
+  });
+
+  it("крутилки с начала: предел газа открыт, закрылки убраны, прочее — середина", () => {
+    expect(
+      knobStart([
+        { kind: "knob", channel: "VRA", knob: "FLAPS" },
+        { kind: "knob", channel: "VRB", knob: "THROTTLE_LIMIT" },
+      ]),
+    ).toEqual([-1, 1]);
+    expect(knobStart([{ kind: "knob", channel: "VRB", knob: "MAX_BANK" }])).toEqual([0, 0]);
+    expect(knobStart(undefined)).toEqual([0, 0]);
+  });
+
+  it("калибровка концов: пульт не доходит до ±1 — после калибровки всё равно 1000..2000", () => {
+    const map = defaultRadioMap();
+    expect(radioChannels(pad([0, 0, -0.8, 0]), map)[2]).toBe(1100); // газ «внизу» — не 1000
+    let ends = extendEnds([], [0, 0, -0.8, 0.1]);
+    ends = extendEnds(ends, [0, 0, 0.9, 0.2]);
+    const cal = applyEnds(map, ends);
+    expect(cal[2]).toMatchObject({ lo: -0.8, hi: 0.9 });
+    expect(cal[3].lo).toBeUndefined(); // ось почти не двигали — концы не трогаем
+    expect(radioChannels(pad([0, 0, -0.8, 0]), cal)[2]).toBe(1000);
+    expect(radioChannels(pad([0, 0, 0.9, 0]), cal)[2]).toBe(2000);
+    expect(radioChannels(pad([0, 0, 0.05, 0]), cal)[2]).toBe(1500);
+    expect(clearEnds(cal)[2]).toEqual({ kind: "axis", index: 2, invert: false });
+  });
+
+  it("клавиши тумблеров — по привязкам борта", () => {
+    const keys = bindingKeys(
+      [
+        { kind: "modes", channel: "SWC", modes: ["MODE_MANUAL", "MODE_STABILIZE", "MODE_AUTO_TAKEOFF"] },
+        { kind: "feature", channel: "SWD", feature: "MOTOR_REVERSE" },
+        { kind: "knob", channel: "VRB", knob: "THROTTLE_LIMIT" },
+      ],
+      "keyboard",
+    );
+    expect(keys.map((k) => k.key)).toEqual(["1/2/3", "N", "; '"]);
+    expect(keys[0].what).toBe("Ручной / Стабилизация / Автовзлёт с полосы");
+    expect(keys[0].channel).toBe("SwC");
+    expect(bindingKeys(undefined, "gamepad")).toEqual([]);
+  });
+});
+
+describe("события прошивки в HUD", () => {
+  it("отказ ARM — без хвоста про тумблер, автовзлёт — как есть", () => {
+    expect(simEvent("ArmingManager: ARM отклонён — нет калибровки шасси (горизонт и стоянка) (выключите тумблер ARM и попробуйте снова)")).toEqual({
+      text: "ARM отклонён: нет калибровки шасси (горизонт и стоянка)",
+      warn: true,
+    });
+    expect(simEvent("Автовзлёт: скорость — отрыв")).toEqual({ text: "Автовзлёт: скорость — отрыв", warn: false });
+    expect(simEvent("Автовзлёт ПРЕРВАН: крен")?.warn).toBe(true);
+    expect(simEvent("ArmingManager: ARM")).toBeNull();
+    expect(lastEvent(["Автовзлёт: набор высоты", "IMU ok", "x"])?.text).toBe("Автовзлёт: набор высоты");
+    expect(lastEvent(["IMU ok"])).toBeNull();
   });
 });
 
@@ -99,7 +192,7 @@ describe("сцена симулятора", () => {
 
 describe("самолёт в симуляторе", () => {
   it("1/2/3 клавиатуры — SwC вверх/середина/вниз (режимы решают привязки самолёта)", () => {
-    let k = { throttle: 0, toggles: { arm: false, mode: "ALTHOLD" as const } } as Parameters<typeof keyboardToggle>[0];
+    let k = { throttle: 0, toggles: { arm: false, mode: "ALTHOLD" as const, swB: false, swD: false }, knobs: [0, 0] } as Parameters<typeof keyboardToggle>[0];
     expect(switchPosition(keyboardChannels(k, new Set())[6])).toBe(2);
     k = keyboardToggle(k, "Digit1");
     expect(switchPosition(keyboardChannels(k, new Set())[6])).toBe(1);

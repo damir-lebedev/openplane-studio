@@ -252,7 +252,7 @@
 
 .sim-map-row {
   display: grid;
-  grid-template-columns: 130px 110px 80px 1fr 44px;
+  grid-template-columns: 130px 110px 80px 1fr 86px;
   align-items: center;
   gap: 8px;
   font-size: 13px;
@@ -272,10 +272,83 @@
   overflow: hidden;
 }
 
+.sim-map-bar {
+  position: relative;
+}
+
 .sim-map-bar span {
+  position: relative;
   display: block;
   height: 100%;
   background: var(--accent);
+}
+
+/* концы, которые ось уже прошла при калибровке */
+.sim-map-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 196, 0, 0.35);
+}
+
+.sim-map-bar i.ok {
+  background: rgba(64, 200, 120, 0.4);
+}
+
+.sim-map-us small {
+  color: var(--text-3, var(--text-2));
+}
+
+.sim-map-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* какой клавишей что включается у борта */
+.sim-keys {
+  position: absolute;
+  left: 12px;
+  top: 52px;
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(10, 16, 23, 0.6);
+  font-size: 12px;
+  color: var(--text);
+  text-shadow: none;
+}
+
+.sim-keys kbd {
+  display: inline-block;
+  min-width: 34px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--panel-3);
+  font-family: inherit;
+  text-align: center;
+}
+
+/* событие прошивки: отказ ARM, этап автовзлёта */
+.sim-event {
+  position: absolute;
+  left: 50%;
+  bottom: 130px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 40px);
+  padding: 7px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(10, 16, 23, 0.82);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-size: 14px;
+  text-shadow: none;
+}
+
+.sim-event.warn {
+  border-color: var(--warn, #f0b400);
+  color: var(--warn, #f0b400);
 }
 
 .sim-map-us {

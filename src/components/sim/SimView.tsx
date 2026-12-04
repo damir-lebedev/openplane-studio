@@ -5,17 +5,29 @@
 // настройки и живые кадры работают как на железе. Пульт — настоящий (TX12 и
 // др. в режиме USB-джойстика), геймпад или клавиатура; F — «выключить пульт»
 // (репетиция failsafe), L — бросок самолёта с руки. Борт — любой из ангара
-// (P83): у каждого своя копия сборки и свой «флеш» симулятора.
+// (P83): у каждого своя копия сборки и свой «флеш» симулятора. Тумблеры и
+// крутилки — клавишами (подсказка — по привязкам борта), отказ ARM и этапы
+// автовзлёта — плашкой в HUD, концы осей пульта — калибровкой (P82).
 import { Gamepad2, Keyboard, Plane, Play, Power, Radio, RotateCcw, Send, Square, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, errorText, isSimPort, onSimFrame, onTaskLog, SimFrame, SitlStatus, SimVehicle } from "../../api";
 import { configHash, toFirmwareConfig } from "../../core/project";
 import {
+  applyEnds,
+  AxisEnds,
+  bindingKeys,
+  clearEnds,
   crashText,
   defaultRadioMap,
+  endsUsable,
+  extendEnds,
   gamepadChannels,
+  gamepadKnobs,
   hudMode,
+  knobStart,
+  Knobs,
+  lastEvent,
   LAUNCH_COMMAND,
   gamepadToggles,
   InputKind,
@@ -30,6 +42,7 @@ import {
   radioChannels,
   rcCommand,
   SIM_CHANNELS,
+  SimEvent,
   speeds,
   switchPosition,
   Toggles,
@@ -95,8 +108,13 @@ function firstPad(): Gamepad | null {
   return null;
 }
 
+/** Сколько держится плашка события прошивки, мс. */
+const EVENT_MS = 8000;
+
 interface Hud {
   frame: SimFrame | null;
+  event: SimEvent | null;
+  ends: AxisEnds | null;
   ch: number[];
   flightS: number;
 }
@@ -140,7 +158,7 @@ export function SimView() {
   const [radioMap, setRadioMap] = useState<RadioMap>(loadMap);
   const [mapOpen, setMapOpen] = useState(false);
   const [wind, setWind] = useState("0");
-  const [hud, setHud] = useState<Hud>({ frame: null, ch: neutral(), flightS: 0 });
+  const [hud, setHud] = useState<Hud>({ frame: null, event: null, ends: null, ch: neutral(), flightS: 0 });
 
   const running = isSimPort(link.port) && link.state === "open";
   const frameRef = useRef<FrameRef>({ frame: null, at: 0, resets: 0 });
@@ -149,13 +167,24 @@ export function SimView() {
   const keys = useRef(new Set<string>());
   // клавиатура — ALTHOLD: газ 50 % держит высоту (в ANGLE клавишами 5" улетает на сотни метров)
   // у самолёта то же положение — SwC посередине (по умолчанию STABILIZE)
-  const keyState = useRef<KeyState>({ throttle: 0, toggles: { arm: false, mode: "ALTHOLD" } });
+  const keyState = useRef<KeyState>({ throttle: 0, toggles: { arm: false, mode: "ALTHOLD", swB: false, swD: false }, knobs: [0, 0] });
   const [rcOff, setRcOff] = useState(false);
   const rcOffRef = useRef(false);
   rcOffRef.current = rcOff;
-  const padToggles = useRef<Toggles>({ arm: false, mode: "ALTHOLD" });
+  const padToggles = useRef<Toggles>({ arm: false, mode: "ALTHOLD", swB: false, swD: false });
+  const padKnobs = useRef<Knobs>([0, 0]);
   const padButtons = useRef<boolean[]>([]);
   const flight = useRef({ s: 0, last: 0 });
+  // события прошивки из консоли (отказ ARM, автовзлёт) и калибровка концов осей пульта
+  const eventRef = useRef<{ seq: number; event: SimEvent | null; at: number }>({ seq: useApp.getState().consoleSeq, event: null, at: 0 });
+  const endsRef = useRef<AxisEnds | null>(null);
+  // крутилки — в положение по назначению у борта (предел газа открыт, закрылки убраны)
+  const bindings = plane?.bindings;
+  useEffect(() => {
+    const k = knobStart(bindings);
+    keyState.current = { ...keyState.current, knobs: k };
+    padKnobs.current = k;
+  }, [bindings]);
 
   const refreshStatus = useCallback(async () => {
     if (!dir) return setStatus(null);
@@ -203,7 +232,16 @@ export function SimView() {
       const now = performance.now();
       if (f?.arm && !f.gnd && flight.current.last) flight.current.s += (now - flight.current.last) / 1000;
       flight.current.last = now;
-      setHud({ frame: f, ch: chRef.current.slice(), flightS: flight.current.s });
+      const { consoleLines, consoleSeq } = useApp.getState();
+      const ev = eventRef.current;
+      if (consoleSeq !== ev.seq) {
+        const fresh = consoleLines.slice(-Math.min(consoleSeq - ev.seq, consoleLines.length));
+        const e = lastEvent(fresh);
+        if (e) Object.assign(ev, { event: e, at: now });
+        ev.seq = consoleSeq;
+      }
+      if (ev.event && now - ev.at > EVENT_MS) ev.event = null;
+      setHud({ frame: f, event: ev.event, ends: endsRef.current, ch: chRef.current.slice(), flightS: flight.current.s });
     }, 100);
     return () => {
       off?.();
@@ -277,12 +315,14 @@ export function SimView() {
       let ch: number[];
       if ((kind === "radio" || kind === "gamepad") && pad) {
         padAxes.current = Array.from(pad.axes);
+        if (endsRef.current) endsRef.current = extendEnds(endsRef.current, padAxes.current);
         if (kind === "radio") ch = radioChannels(pad, map);
         else {
           const pressed = pad.buttons.map((b) => b.pressed);
           padToggles.current = gamepadToggles(padToggles.current, pressedEdges(pressed, padButtons.current));
           padButtons.current = pressed;
-          ch = gamepadChannels(pad, padToggles.current);
+          padKnobs.current = gamepadKnobs(padKnobs.current, pad, dt);
+          ch = gamepadChannels(pad, padToggles.current, padKnobs.current);
         }
       } else {
         keyState.current = keyboardStep(keyState.current, keys.current, dt);
@@ -379,6 +419,11 @@ export function SimView() {
     void api.linkCommand(`sim wind 0 ${w} ${(w * 0.35).toFixed(1)}`).catch(() => {});
   }
 
+  function saveRadioMap(m: RadioMap) {
+    setRadioMap(m);
+    saveMap(m);
+  }
+
   function backToStart() {
     void api.linkCommand("sim reset").catch(() => {});
     frameRef.current.resets++;
@@ -400,16 +445,22 @@ export function SimView() {
         : f.arm
           ? null
           : armSwitch
-            ? t("ARM не дан: газ вниз, затем снова ARM; причина — в консоли (s)")
+            ? hud.event?.warn
+              ? null
+              : t("ARM не дан: газ вниз, затем снова ARM")
             : isPlane
               ? activeInput === "keyboard"
-                ? t("Пробел — ARM, W/S — газ, стрелки — элероны и руль высоты, A/D — руль направления, 1/2/3 — SwC, L — бросок с руки, F — выключить пульт, C — камера, R — на полосу")
-                : t("Газ вниз и ARM (CH5); SwC — режимы самолёта; L — бросок с руки, F — выключить пульт, R — на полосу")
+                ? t("Пробел — ARM, W/S — газ, стрелки — элероны и руль высоты, A/D — руль направления, Shift — полный ход, L — бросок с руки, F — выключить пульт, C — камера, R — на полосу")
+                : activeInput === "gamepad"
+                  ? t("Газ вниз, A — ARM; L — бросок с руки, F — выключить пульт, C — камера, R — на полосу")
+                  : t("Газ вниз и ARM (CH5); SwC — режимы самолёта; L — бросок с руки, F — выключить пульт, R — на полосу")
               : activeInput === "keyboard"
-                ? t("Пробел — ARM, W/S — газ, A/D — рысканье, стрелки — наклон, 1/2/3 — режим, C — камера, R — на старт")
+                ? t("Пробел — ARM, W/S — газ, A/D — рысканье, стрелки — наклон, Shift — полный ход, 1/2/3 — режим, C — камера, R — на старт")
                 : activeInput === "gamepad"
                   ? t("Газ вниз, A — ARM; X/Y/B — ANGLE/ALTHOLD/ACRO; C — камера, R — на старт")
                   : t("Газ вниз и тумблер ARM (CH5); C — камера, R — на старт");
+  // клавиши тумблеров борта: у самолёта — по его привязкам, у коптера — только SwB/SwD/крутилки как есть
+  const keysHelp = isPlane && activeInput !== "radio" ? bindingKeys(plane?.bindings, activeInput) : [];
 
   const inputOptions = useMemo(
     () => [
@@ -544,6 +595,16 @@ export function SimView() {
                 <Stick x={hud.ch[3]} y={hud.ch[2]} />
                 <Stick x={hud.ch[0]} y={hud.ch[1]} />
               </div>
+              {keysHelp.length > 0 && (
+                <div className="sim-keys">
+                  {keysHelp.map((k) => (
+                    <div key={k.channel}>
+                      <kbd>{k.key}</kbd> <span className="muted">{k.channel}</span> {k.what}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {hud.event && !f?.crash && <div className={`sim-event ${hud.event.warn ? "warn" : ""}`}>{hud.event.text}</div>}
               {hint && !f?.crash && <div className="sim-hint">{hint}</div>}
             </div>
             {f?.crash && (
@@ -564,11 +625,19 @@ export function SimView() {
                 map={radioMap}
                 axes={padAxes.current}
                 ch={hud.ch}
-                onChange={(m) => {
-                  setRadioMap(m);
-                  saveMap(m);
+                ends={hud.ends}
+                onChange={saveRadioMap}
+                onCalibrate={(on) => {
+                  if (on) endsRef.current = [];
+                  else {
+                    if (endsRef.current) saveRadioMap(applyEnds(radioMap, endsRef.current));
+                    endsRef.current = null;
+                  }
                 }}
-                onClose={() => setMapOpen(false)}
+                onClose={() => {
+                  endsRef.current = null;
+                  setMapOpen(false);
+                }}
               />
             )}
           </>
@@ -697,21 +766,32 @@ function RadioMapPanel({
   map,
   axes,
   ch,
+  ends,
   onChange,
+  onCalibrate,
   onClose,
 }: {
   map: RadioMap;
   axes: number[];
   ch: number[];
+  /** концы осей, пока идёт калибровка; null — не идёт */
+  ends: AxisEnds | null;
   onChange: (m: RadioMap) => void;
+  onCalibrate: (on: boolean) => void;
   onClose: () => void;
 }) {
+  const calibrating = ends !== null;
+  const calibrated = map.some((s) => s.lo !== undefined);
   const set = (i: number, patch: Partial<RadioMap[number]>) => onChange(map.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   return (
     <div className="sim-map">
       <div className="sim-map-head">
         <b>{t("Каналы пульта")}</b>
-        <span className="muted">{t("Подвигайте стиком — полоска канала должна ехать в ту же сторону")}</span>
+        <span className="muted">
+          {calibrating
+            ? t("Проведите все стики, тумблеры и крутилки до упоров в обе стороны, затем «Запомнить концы»")
+            : t("Подвигайте стиком — полоска канала должна ехать в ту же сторону")}
+        </span>
         <button className="btn small ghost" onClick={onClose}>
           {t("Готово")}
         </button>
@@ -749,14 +829,32 @@ function RadioMapPanel({
             {t("реверс")}
           </label>
           <div className="sim-map-bar">
+            {calibrating && src.kind === "axis" && ends?.[src.index] && (
+              <i
+                className={endsUsable(ends[src.index]) ? "ok" : ""}
+                style={{ left: `${(ends[src.index].lo + 1) * 50}%`, width: `${(ends[src.index].hi - ends[src.index].lo) * 50}%` }}
+              />
+            )}
             <span style={{ width: `${Math.min(100, Math.max(0, (ch[i] - 1000) / 10))}%` }} />
           </div>
-          <span className="sim-map-us">{ch[i]}</span>
+          <span className="sim-map-us">
+            {ch[i]} <small>{Math.round((ch[i] - 1500) / 5)}%</small>
+          </span>
         </div>
       ))}
-      <button className="btn small ghost" onClick={() => onChange(defaultRadioMap())}>
-        {t("По умолчанию")}
-      </button>
+      <div className="sim-map-foot">
+        <button className={`btn small ${calibrating ? "primary" : ""}`} onClick={() => onCalibrate(!calibrating)}>
+          {calibrating ? t("Запомнить концы") : t("Калибровать концы")}
+        </button>
+        {calibrated && !calibrating && (
+          <button className="btn small ghost" onClick={() => onChange(clearEnds(map))}>
+            {t("Сбросить концы")}
+          </button>
+        )}
+        <button className="btn small ghost" onClick={() => onChange(defaultRadioMap())}>
+          {t("По умолчанию")}
+        </button>
+      </div>
     </div>
   );
 }
