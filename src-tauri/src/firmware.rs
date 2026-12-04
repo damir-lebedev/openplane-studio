@@ -13,6 +13,9 @@ use crate::util::{cache_dir, command, core_dir, err, find_pio, find_python, run_
 /// Что копировать из репозитория прошивки: только то, из чего она собирается.
 const COPY_DIRS: &[&str] = &["include", "src", "lib"];
 const COPY_ROOT_EXT: &[&str] = &["ini", "csv"];
+/// Скрипты сборки из platformio.ini (extra_scripts = tools/sitl_link.py у
+/// симулятора): без них PlatformIO падает «missing SConscript file».
+const SCRIPT_DIRS: &[&str] = &["tools"];
 /// Файлы, которые пишет приложение, — их нет в исходниках, синхронизация их не удаляет.
 const GENERATED: &[&str] = &["include/config/Project.h"];
 
@@ -140,7 +143,7 @@ pub fn prepare(app: &AppHandle, source: &Path, plane_id: &str) -> Res<Prepared> 
     fs::create_dir_all(&dest).map_err(err("папка сборки"))?;
 
     // симулятор самолёта (env sitl-plane) собирается в той же копии: ему нужны фейки железа
-    let dirs = || COPY_DIRS.iter().chain(crate::source::NEEDED_TEST_DIRS.iter());
+    let dirs = || COPY_DIRS.iter().chain(SCRIPT_DIRS).chain(crate::source::NEEDED_TEST_DIRS.iter());
     let mut wanted: Vec<PathBuf> = Vec::new();
     for d in dirs() {
         let dir = source.join(d);
