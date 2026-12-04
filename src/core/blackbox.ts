@@ -8,6 +8,9 @@ export const SECTOR = 4096;
 const HEADER = 16;
 const MAGIC = 0x4242504f;
 const VERSION = 2;
+// старший бит версии — сектор «головы» полёта (первые blackbox_head_s секунд):
+// полёт длиннее носителя пишется кольцом, голова переносится копией (P74)
+const HEAD_FLAG = 0x80;
 const REC_SCHEMA = 0x01;
 const REC_INFO = 0x02;
 const REC_EVENT = 0x03;
@@ -83,13 +86,41 @@ export interface SectorHeader {
   seq: number;
   startMs: number;
   flight: number;
+  head: boolean;
 }
 
 export function readHeader(b: Uint8Array, at: number): SectorHeader | null {
   if (at + HEADER > b.length) return null;
   const v = new DataView(b.buffer, b.byteOffset + at, HEADER);
-  if (v.getUint32(0, true) !== MAGIC || b[at + 14] !== VERSION || !headerOk(b, at)) return null;
-  return { seq: v.getUint32(4, true), startMs: v.getUint32(8, true), flight: v.getUint16(12, true) };
+  if (v.getUint32(0, true) !== MAGIC || (b[at + 14] & ~HEAD_FLAG) !== VERSION || !headerOk(b, at)) return null;
+  return {
+    seq: v.getUint32(4, true),
+    startMs: v.getUint32(8, true),
+    flight: v.getUint16(12, true),
+    head: (b[at + 14] & HEAD_FLAG) !== 0,
+  };
+}
+
+/** Сектора полёта в порядке чтения: голова (флаг) первой, потом остальное.
+ *  gapAt — смещение первого сектора после головы, если между ними разрыв
+ *  (середина полёта стёрта кольцом), иначе -1. */
+export function readOrder(bytes: Uint8Array): { order: number[]; gapAt: number } {
+  const head: number[] = [];
+  const rest: number[] = [];
+  let lastHeadSeq = -1;
+  for (let at = 0; at + SECTOR <= bytes.length; at += SECTOR) {
+    const h = readHeader(bytes, at);
+    if (h?.head) {
+      head.push(at);
+      lastHeadSeq = h.seq;
+    } else rest.push(at);
+  }
+  let gapAt = -1;
+  if (head.length && rest.length) {
+    const first = rest.find((at) => readHeader(bytes, at));
+    if (first !== undefined && readHeader(bytes, first)!.seq !== lastHeadSeq + 1) gapAt = first;
+  }
+  return { order: [...head, ...rest], gapAt };
 }
 
 const SIZES: Record<string, number> = { I: 4, i: 4, f: 4, H: 2, h: 2, B: 1, b: 1, s: 0 };
@@ -120,9 +151,12 @@ function classify(text: string): EventKind {
   if (text.startsWith("ARM отклонён")) return "refused";
   if (text.startsWith("GPS") || text.startsWith("дом") || text.startsWith("POS HOLD") || text.startsWith("курс")) return "gps";
   if (text.startsWith("запись")) return "record";
-  if (text.startsWith("очередь") || text.startsWith("носитель") || text.startsWith("флеш")) return "warn";
+  if (text.startsWith("очередь") || text.startsWith("носитель") || text.startsWith("флеш") || text.startsWith("ящик")) return "warn";
   return "other";
 }
+
+/** Событие на месте разрыва кольца (P74): голова полёта … последние минуты. */
+export const GAP_TEXT = "ящик: разрыв — середина полёта стёрта кольцом, дальше последние минуты";
 
 interface RawRec {
   type: number;
@@ -139,8 +173,11 @@ export function decodeFlight(bytes: Uint8Array): Flight {
   let badSectors = 0;
   let tornRecords = 0;
   let number = 0;
-  for (let at = 0; at + SECTOR <= bytes.length; at += SECTOR) {
+  const { order, gapAt } = readOrder(bytes);
+  let gapRec = -1; // первая запись после разрыва кольца
+  for (const at of order) {
     sectors++;
+    if (at === gapAt) gapRec = recs.length;
     const h = readHeader(bytes, at);
     if (!h) {
       badSectors++;
@@ -253,6 +290,7 @@ export function decodeFlight(bytes: Uint8Array): Flight {
   for (let i = 0; i < recs.length; i++) {
     const r = recs[i];
     const t = times[i] - zero;
+    if (i === gapRec) events.push({ t, text: GAP_TEXT, kind: "warn" });
     if (r.type === REC_EVENT || r.type === REC_END) {
       const text = textOf(bytes, r.at, r.len);
       const e = { t, text, kind: r.type === REC_END ? ("record" as EventKind) : classify(text) };

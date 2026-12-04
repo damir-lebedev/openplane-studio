@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { meanRotation, modeSpans, NAV_FLAG, navSpans, spectrum, summarize } from "./bbanalysis";
-import { decodeFlight, extractFlight, Flight, parseFields, readHeader, ringFlights, SECTOR, valueAt } from "./blackbox";
+import { decodeFlight, extractFlight, Flight, GAP_TEXT, parseFields, readHeader, readOrder, ringFlights, SECTOR, valueAt } from "./blackbox";
 
 const bytes = new Uint8Array(readFileSync(fileURLToPath(new URL("./__fixtures__/copter_flight_head.bbl", import.meta.url))));
 
@@ -84,6 +84,55 @@ describe("журнал ящика", () => {
     const one = extractFlight(ring, flights[0]);
     expect(readHeader(one, 0)?.flight).toBe(1);
     expect(decodeFlight(one).series.QGYRO.count).toBe(decodeFlight(bytes).series.QGYRO.count);
+  });
+});
+
+// P74: полёт длиннее носителя — голова (флаг в заголовке) + последние минуты
+describe("голова и кольцо в полёте", () => {
+  const sector = (k: number, head = false) => {
+    const out = bytes.slice(k * SECTOR, (k + 1) * SECTOR);
+    if (head) {
+      out[14] |= 0x80;
+      let sum = 0;
+      for (let i = 0; i < 15; i++) sum = (sum + out[i]) & 0xff;
+      out[15] = ~sum & 0xff;
+    }
+    return out;
+  };
+  // как на носителе: старый хвост, копии головы, новый хвост
+  const parts = [
+    ...[40, 41, 42, 43, 44].map((k) => sector(k)),
+    sector(0, true),
+    sector(1, true),
+    ...[45, 46, 47, 48, 49].map((k) => sector(k)),
+  ];
+  const ringed = new Uint8Array(parts.length * SECTOR);
+  parts.forEach((p, i) => ringed.set(p, i * SECTOR));
+
+  it("голова первой, разрыв отмечен событием", () => {
+    expect(readHeader(ringed, 5 * SECTOR)?.head).toBe(true);
+    const { order, gapAt } = readOrder(ringed);
+    expect(order.slice(0, 2)).toEqual([5 * SECTOR, 6 * SECTOR]);
+    expect(gapAt).toBe(0);
+    const f = decodeFlight(ringed);
+    const gap = f.events.find((e) => e.text === GAP_TEXT);
+    expect(gap?.kind).toBe("warn");
+    expect(f.info).toEqual(decodeFlight(bytes).info); // параметры полёта — из головы
+    // схема из головы прочитана: данные хвоста разобраны
+    const whole = decodeFlight(bytes).series.QGYRO;
+    expect(f.series.QGYRO.count).toBeGreaterThan(0);
+    expect(f.series.QGYRO.count).toBeLessThan(whole.count);
+    // время идёт вперёд и после разрыва
+    const t = f.series.QGYRO.t;
+    for (let i = 1; i < f.series.QGYRO.count; i++) expect(t[i]).toBeGreaterThanOrEqual(t[i - 1]);
+    expect(gap!.t).toBeGreaterThan(t[0]);
+  });
+
+  it("без флагов — порядок как в файле, разрыва нет", () => {
+    const { order, gapAt } = readOrder(bytes);
+    expect(gapAt).toBe(-1);
+    expect(order[1]).toBe(SECTOR);
+    expect(decodeFlight(bytes).events.some((e) => e.text === GAP_TEXT)).toBe(false);
   });
 });
 
