@@ -14,6 +14,7 @@ import type { PilotLearn } from "./core/tips";
 import type { BatteryBook } from "./core/batteries";
 import type { MaintBook } from "./core/maintenance";
 import type { TlmFlight } from "./core/tlmFlights";
+import type { MissionDoc } from "./core/mission";
 import type { UpdateAsset, UpdateInfo } from "./core/update";
 import { FirmwareConfig, FlashRecord, PlaneProject } from "./core/project";
 
@@ -207,6 +208,8 @@ export interface LiveFrame {
   pos?: [number, number, number];
   /** MAVLink на TELEM: HEARTBEAT ушло, кадров принято, станция на связи (1) */
   mav?: [number, number, number];
+  /** миссия AUTO: номер текущей точки (с 1; 0 — не летит по ней) и всего точек */
+  wp?: [number, number];
   /** чёрный ящик: нет носителя / ждёт / пишет / дописывает; номер записываемого полёта */
   bb?: "off" | "idle" | "rec" | "stop";
   bbn?: number;
@@ -451,6 +454,9 @@ export const api = {
   hangarRemove: (id: string) => invoke<void>("hangar_remove", { id }),
   hangarSnapshot: (id: string, label: string, data: unknown) => invoke<string>("hangar_snapshot", { id, label, data }),
   hangarHistory: (id: string) => invoke<Snapshot[]>("hangar_history", { id }),
+  /** миссия самолёта (P76b): mission.json рядом с plane.json; нет — null */
+  missionLoad: (id: string) => invoke<MissionDoc | null>("hangar_mission_load", { id }),
+  missionSave: (id: string, mission: MissionDoc) => invoke<void>("hangar_mission_save", { id, mission }),
   firmwareDescribe: (source: string) => invoke<Manifest>("firmware_describe", { source }),
   firmwareCommit: (source: string) => invoke<string | null>("firmware_commit", { source }),
   /** version — тег выпуска (v1.2.0) или "main"; без него — main */

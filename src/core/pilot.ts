@@ -185,6 +185,7 @@ export function copterTabs(p: PilotProfile) {
 /** Разделы слева → наборы; нет в таблице — видны всегда. */
 const SECTION_PACKS: Partial<Record<Section, Pack[]>> = {
   board: ["wing"],
+  flights: ["wing"],
   live: ["longrange", "work", "fleet"],
   cargo: ["fleet"],
 };

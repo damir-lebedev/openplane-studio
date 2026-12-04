@@ -21,6 +21,7 @@ import { useApp } from "./store";
 // (на слабом телефоне это секунды холодного старта, P51).
 const BlackBoxView = lazy(() => import("./components/blackbox/BlackBoxView").then((m) => ({ default: m.BlackBoxView })));
 const SimView = lazy(() => import("./components/sim/SimView").then((m) => ({ default: m.SimView })));
+const MissionView = lazy(() => import("./components/mission/MissionView").then((m) => ({ default: m.MissionView })));
 
 export default function App() {
   const init = useApp((s) => s.init);
@@ -73,6 +74,10 @@ export default function App() {
         ) : section === "sim" && !isMobile() ? (
           <Suspense fallback={null}>
             <SimView />
+          </Suspense>
+        ) : section === "flights" ? (
+          <Suspense fallback={null}>
+            <MissionView />
           </Suspense>
         ) : section === "settings" ? (
           <Settings />

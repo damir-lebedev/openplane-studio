@@ -167,6 +167,16 @@ fn hangar_snapshot(app: AppHandle, id: String, label: String, data: Value) -> Re
 }
 
 #[tauri::command]
+fn hangar_mission_load(app: AppHandle, id: String) -> Res<Value> {
+    hangar::mission_load(&app, &id)
+}
+
+#[tauri::command]
+fn hangar_mission_save(app: AppHandle, id: String, mission: Value) -> Res<()> {
+    hangar::mission_save(&app, &id, &mission)
+}
+
+#[tauri::command]
 async fn firmware_describe(source: String) -> Res<Value> {
     blocking(move || firmware::describe(Path::new(&source))).await
 }
@@ -598,6 +608,8 @@ pub fn run() {
             hangar_remove,
             hangar_snapshot,
             hangar_history,
+            hangar_mission_load,
+            hangar_mission_save,
             firmware_describe,
             firmware_commit,
             firmware_fetch_github,

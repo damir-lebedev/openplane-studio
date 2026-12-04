@@ -1,0 +1,134 @@
+/* Полёты → миссия (P76b) */
+.mission-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.mission-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(18, 28, 39, 0.7);
+  min-width: 120px;
+}
+.mission-stats b {
+  font-size: 17px;
+}
+.mission-stats span {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.mission-page .ok {
+  color: #3ecf8e;
+}
+.mission-page .warn {
+  color: #ffc85a;
+}
+.mission-page .bad {
+  color: #ff5c5c;
+}
+.mission-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(330px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .mission-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.mission-map canvas {
+  cursor: crosshair;
+}
+.mission-profile-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.mission-profile {
+  height: 120px;
+}
+.mission-profile canvas {
+  display: block;
+}
+.mission-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.mission-list-head h3 {
+  margin: 0;
+}
+.mission-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.mission-row:hover {
+  background: rgba(127, 211, 255, 0.05);
+}
+.mission-row.sel {
+  border-color: rgba(127, 211, 255, 0.45);
+  background: rgba(127, 211, 255, 0.07);
+}
+.mission-row select {
+  height: 26px;
+}
+.mission-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #08131c;
+  background: #2fa8e0;
+  flex: none;
+}
+.mission-badge.a-LOITER {
+  background: #ffc85a;
+}
+.mission-badge.a-LAND {
+  background: #ff7a59;
+}
+.mission-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.mission-num {
+  width: 54px;
+  height: 26px;
+}
+.mission-leg {
+  font-size: 11px;
+  color: var(--text-2);
+  margin-left: auto;
+}
+.mission-row-tools {
+  display: inline-flex;
+}
+.mission-row-sub {
+  flex-basis: 100%;
+  display: flex;
+  gap: 6px;
+  padding-left: 28px;
+}

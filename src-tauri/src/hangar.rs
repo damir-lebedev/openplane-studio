@@ -53,6 +53,19 @@ pub fn snapshot(app: &AppHandle, id: &str, label: &str, data: &Value) -> Res<Str
     Ok(file.to_string_lossy().into_owned())
 }
 
+/// Миссия самолёта (P76b) — mission.json рядом с plane.json; нет файла — null.
+pub fn mission_load(app: &AppHandle, id: &str) -> Res<Value> {
+    match fs::read_to_string(plane_dir(app, id)?.join("mission.json")) {
+        Ok(text) => serde_json::from_str(&text).map_err(err("mission.json")),
+        Err(_) => Ok(Value::Null),
+    }
+}
+
+pub fn mission_save(app: &AppHandle, id: &str, mission: &Value) -> Res<()> {
+    let text = serde_json::to_string_pretty(mission).map_err(err("JSON"))?;
+    write_atomic(&plane_dir(app, id)?.join("mission.json"), &text)
+}
+
 /// Снимки самолёта (по одному на прошивку), новые сверху; в каждом — имя файла.
 pub fn history(app: &AppHandle, id: &str) -> Res<Vec<Value>> {
     let dir = plane_dir(app, id)?.join("history");
