@@ -11,6 +11,8 @@
 //   • клавиатура: W/S газ (держится), A/D рысканье, стрелки — крен/тангаж,
 //     пробел — ARM, 1/2/3 — режим.
 
+import { t } from "../i18n";
+
 export const SIM_CHANNELS = 10;
 export const MODE_US = { ANGLE: 1000, ALTHOLD: 1500, ACRO: 2000 } as const;
 export type SimMode = keyof typeof MODE_US;
@@ -203,4 +205,21 @@ export function quatToScene(q: readonly number[]): [number, number, number, numb
 /** Скорость над землёй и вертикальная, м/с. */
 export function speeds(vel: readonly number[]): { ground: number; climb: number } {
   return { ground: Math.hypot(vel[0], vel[1]), climb: -vel[2] };
+}
+
+/** Почему разбился самолёт симулятора — строкой для плашки HUD. */
+export function crashText(kind: string, value: number | undefined): string {
+  const v = Math.abs(value ?? 0);
+  switch (kind) {
+    case "bank":
+      return t("Авария: крыло в землю (крен {deg}°)", { deg: v.toFixed(0) });
+    case "hard":
+      return t("Авария: жёсткое касание, {v} м/с вниз", { v: v.toFixed(1) });
+    case "prop":
+      return t("Авария: винт в землю");
+    case "nose":
+      return t("Авария: носом в землю (тангаж −{deg}°)", { deg: v.toFixed(0) });
+    default:
+      return t("Авария");
+  }
 }

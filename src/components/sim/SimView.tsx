@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText, isSimPort, onSimFrame, onTaskLog, SimFrame, SimVehicle } from "../../api";
 import { configHash, toFirmwareConfig } from "../../core/project";
 import {
+  crashText,
   defaultRadioMap,
   gamepadChannels,
   hudMode,
@@ -503,8 +504,16 @@ export function SimView() {
                 <Stick x={hud.ch[3]} y={hud.ch[2]} />
                 <Stick x={hud.ch[0]} y={hud.ch[1]} />
               </div>
-              {hint && <div className="sim-hint">{hint}</div>}
+              {hint && !f?.crash && <div className="sim-hint">{hint}</div>}
             </div>
+            {f?.crash && (
+              <div className="sim-crash">
+                <b>{crashText(f.crash, f.crashv)}</b>
+                <button className="btn small primary" onClick={backToStart}>
+                  <RotateCcw size={14} /> {t("На полосу (R)")}
+                </button>
+              </div>
+            )}
             {activeInput === "radio" && (
               <button className="btn small sim-map-btn" onClick={() => setMapOpen(!mapOpen)}>
                 <Wrench size={14} /> {t("Каналы пульта")}

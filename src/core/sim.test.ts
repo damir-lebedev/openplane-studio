@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import {
+  crashText,
   defaultRadioMap,
   gamepadChannels,
   gamepadToggles,
@@ -136,5 +137,15 @@ describe("самолёт в симуляторе", () => {
     // курс 90° (восток): нос смотрит на +x сцены
     const east = new THREE.Vector3(0, 0, -1).applyQuaternion(toScene(euler(0, 0, Math.PI / 2)));
     expect(east.x).toBeCloseTo(1, 5);
+  });
+});
+
+describe("авария самолёта (P79)", () => {
+  it("причина — по коду из кадра @sim, с числом", () => {
+    expect(crashText("bank", 129.7)).toBe("Авария: крыло в землю (крен 130°)");
+    expect(crashText("hard", -4.26)).toBe("Авария: жёсткое касание, 4.3 м/с вниз");
+    expect(crashText("prop", 12)).toBe("Авария: винт в землю");
+    expect(crashText("nose", -15)).toBe("Авария: носом в землю (тангаж −15°)");
+    expect(crashText("что-то новое", undefined)).toBe("Авария");
   });
 });

@@ -3534,5 +3534,11 @@
   "посадка — только последней точкой": "landing must be the last waypoint",
   "при {v} м/с": "at {v} m/s",
   "точек из {n}": "waypoints of {n}",
-  "точка ниже 20 м над домом": "waypoint below 20 m above home"
+  "точка ниже 20 м над домом": "waypoint below 20 m above home",
+  "Авария": "Crash",
+  "Авария: винт в землю": "Crash: propeller hit the ground",
+  "Авария: жёсткое касание, {v} м/с вниз": "Crash: hard touchdown, {v} m/s down",
+  "Авария: крыло в землю (крен {deg}°)": "Crash: wing hit the ground (bank {deg}°)",
+  "Авария: носом в землю (тангаж −{deg}°)": "Crash: nose into the ground (pitch −{deg}°)",
+  "На полосу (R)": "Back to runway (R)"
 }
