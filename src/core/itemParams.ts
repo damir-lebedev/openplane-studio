@@ -18,6 +18,7 @@ const PREFIXES: Record<string, string[]> = {
   "mode:MODE_AUTO_LAND": ["LAND_"],
   "mode:MODE_SOARING": ["SOAR_"],
   "mode:MODE_RESCUE": ["RESCUE_"],
+  "mode:MODE_AUTO": ["MISSION_", "NAV_L1_"],
   "feature:FLAPS": ["FLAPS_DEPLOYED_US", "FLAPS_TRANSITION_MS"],
   "feature:AIRBRAKE": ["AIRBRAKE_US"],
   "feature:AUTO_TRIM": ["AUTOTRIM_"],

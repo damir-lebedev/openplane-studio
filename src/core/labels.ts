@@ -18,6 +18,7 @@ const MODES: Record<string, string> = {
   MODE_AUTO_LAND: N_("Автопосадка"),
   MODE_SOARING: N_("Парение"),
   MODE_RESCUE: N_("Спасите"),
+  MODE_AUTO: N_("По точкам"),
 };
 
 const FEATURES: Record<string, string> = {

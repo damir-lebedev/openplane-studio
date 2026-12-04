@@ -3475,5 +3475,6 @@
   "Пульт выключен (F): прошивка в failsafe. F — включить": "Radio off (F): the firmware is in failsafe. F — turn it back on",
   "Репетиция failsafe: каналы перестают идти, как при выключенном пульте (F)": "Failsafe rehearsal: channels stop, as with the radio switched off (F)",
   "Самолёт — на полосу (R)": "Plane back to the runway (R)",
-  "Сборка около минуты; после правок самолёта в ангаре — «Пересобрать». Нужен компилятор C++ для компьютера (MinGW).": "Building takes about a minute; after editing the plane in the hangar — “Rebuild”. Needs a C++ compiler for the computer (MinGW)."
+  "Сборка около минуты; после правок самолёта в ангаре — «Пересобрать». Нужен компилятор C++ для компьютера (MinGW).": "Building takes about a minute; after editing the plane in the hangar — “Rebuild”. Needs a C++ compiler for the computer (MinGW).",
+  "По точкам": "Waypoints"
 }
