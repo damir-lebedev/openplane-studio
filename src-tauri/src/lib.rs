@@ -519,14 +519,15 @@ async fn blackbox_read(path: String) -> Res<tauri::ipc::Response> {
 }
 
 #[tauri::command]
-fn sitl_status(state: State<'_, sitl::SitlState>, dir: String) -> sitl::SitlStatus {
-    state.status(Path::new(&dir))
+fn sitl_status(state: State<'_, sitl::SitlState>, dir: String, vehicle: Option<String>) -> sitl::SitlStatus {
+    state.status(Path::new(&dir), sitl::Vehicle::parse(vehicle.as_deref().unwrap_or("")))
 }
 
 /// Запустить симулятор (если ещё нет) — имя порта для link_start.
 #[tauri::command]
-async fn sitl_start(app: AppHandle, dir: String) -> Res<String> {
-    blocking(move || app.state::<sitl::SitlState>().start(Path::new(&dir))).await
+async fn sitl_start(app: AppHandle, dir: String, vehicle: Option<String>) -> Res<String> {
+    let vehicle = sitl::Vehicle::parse(vehicle.as_deref().unwrap_or(""));
+    blocking(move || app.state::<sitl::SitlState>().start(Path::new(&dir), vehicle)).await
 }
 
 #[tauri::command]
@@ -540,20 +541,22 @@ async fn sitl_stop(app: AppHandle) -> Res<()> {
 }
 
 #[tauri::command]
-async fn sitl_reset(app: AppHandle) -> Res<()> {
+async fn sitl_reset(app: AppHandle, vehicle: Option<String>) -> Res<()> {
+    let vehicle = sitl::Vehicle::parse(vehicle.as_deref().unwrap_or(""));
     blocking(move || {
         app.state::<link::LinkState>().stop()?;
-        app.state::<sitl::SitlState>().reset_settings()
+        app.state::<sitl::SitlState>().reset_settings(vehicle)
     })
     .await
 }
 
 /// Собрать симулятор; вывод — событиями задачи "build", как у прошивки.
 #[tauri::command]
-async fn sitl_build(app: AppHandle, dir: String) -> Res<bool> {
+async fn sitl_build(app: AppHandle, dir: String, vehicle: Option<String>) -> Res<bool> {
+    let vehicle = sitl::Vehicle::parse(vehicle.as_deref().unwrap_or(""));
     blocking(move || {
         app.state::<sitl::SitlState>().stop();
-        sitl::build(&app, Path::new(&dir)).map(|(ok, _)| ok)
+        sitl::build(&app, Path::new(&dir), vehicle).map(|(ok, _)| ok)
     })
     .await
 }

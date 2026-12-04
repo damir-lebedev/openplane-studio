@@ -152,6 +152,27 @@ export function keyboardChannels(k: KeyState, down: ReadonlySet<string>): number
   return ch;
 }
 
+// ---------------- самолёт (src/sitl_plane/main.cpp) ----------------
+//
+// Каналы те же (AETR, CH5 ARM, CH7 — SwC на три положения), поэтому
+// клавиатура и геймпад работают без изменений: 1/2/3 — SwC вверх/середина/вниз,
+// а что там за режимы — решают привязки самолёта (Controls.h из plane.json).
+// Стрелки — элероны и руль высоты, A/D — руль направления.
+
+/** Положение SwC (CH7) по команде клавиатуры/геймпада: 1 вверх, 2 середина, 3 вниз. */
+export function switchPosition(us: number): 1 | 2 | 3 {
+  return us < 1300 ? 1 : us < 1700 ? 2 : 3;
+}
+
+/** Бросок с руки: самолёт разгоняют до ~11 м/с на высоте плеча. */
+export const LAUNCH_COMMAND = "sim launch";
+
+/** Режим для HUD: самолёт присылает его сам, у коптера — по каналу 7. */
+export function hudMode(frame: { mode?: string } | null, liveMode: string | undefined, ch7: number): string {
+  if (frame?.mode) return frame.mode;
+  return liveMode ?? modeOf(ch7);
+}
+
 /** Строка симулятору (src/sitl/main.cpp): каналы пульта. */
 export function rcCommand(ch: number[]): string {
   return `sim rc ${ch.map((v) => Math.round(v)).join(",")}`;

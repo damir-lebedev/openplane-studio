@@ -5,6 +5,7 @@ import {
   defaultRadioMap,
   gamepadChannels,
   gamepadToggles,
+  hudMode,
   keyboardChannels,
   keyboardStep,
   keyboardToggle,
@@ -15,6 +16,7 @@ import {
   quatToScene,
   radioChannels,
   rcCommand,
+  switchPosition,
 } from "./sim";
 
 const pad = (axes: number[], pressed: number[] = []) => ({
@@ -91,5 +93,48 @@ describe("сцена симулятора", () => {
     // правый борт после рысканья 90° — на юг (+z)
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion(x, y, z, w));
     expect(right.z).toBeCloseTo(1, 5);
+  });
+});
+
+describe("самолёт в симуляторе", () => {
+  it("1/2/3 клавиатуры — SwC вверх/середина/вниз (режимы решают привязки самолёта)", () => {
+    let k = { throttle: 0, toggles: { arm: false, mode: "ALTHOLD" as const } } as Parameters<typeof keyboardToggle>[0];
+    expect(switchPosition(keyboardChannels(k, new Set())[6])).toBe(2);
+    k = keyboardToggle(k, "Digit1");
+    expect(switchPosition(keyboardChannels(k, new Set())[6])).toBe(1);
+    k = keyboardToggle(k, "Digit3");
+    expect(switchPosition(keyboardChannels(k, new Set())[6])).toBe(3);
+  });
+
+  it("режим в HUD: самолёт присылает свой, коптер — по каналу 7 или живому кадру", () => {
+    expect(hudMode({ mode: "FAILSAFE_RTH" }, "ANGLE", 1000)).toBe("FAILSAFE_RTH");
+    expect(hudMode({}, "HORIZON", 1000)).toBe("HORIZON");
+    expect(hudMode(null, undefined, 2000)).toBe("ACRO");
+  });
+
+  it("кватернион самолёта (крен, тангаж, курс как в src/sitl_plane) ложится в сцену", () => {
+    // как sendSimFrame(): ZYX из крена φ, тангажа θ, курса ψ
+    const euler = (roll: number, pitch: number, heading: number) => {
+      const [f, t, p] = [roll / 2, pitch / 2, heading / 2];
+      return [
+        Math.cos(f) * Math.cos(t) * Math.cos(p) + Math.sin(f) * Math.sin(t) * Math.sin(p),
+        Math.sin(f) * Math.cos(t) * Math.cos(p) - Math.cos(f) * Math.sin(t) * Math.sin(p),
+        Math.cos(f) * Math.sin(t) * Math.cos(p) + Math.sin(f) * Math.cos(t) * Math.sin(p),
+        Math.cos(f) * Math.cos(t) * Math.sin(p) - Math.sin(f) * Math.sin(t) * Math.cos(p),
+      ];
+    };
+    const toScene = (q: number[]) => {
+      const [x, y, z, w] = quatToScene(q);
+      return new THREE.Quaternion(x, y, z, w);
+    };
+    // крен 30° вправо: правое крыло (+x) уходит вниз
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(toScene(euler(Math.PI / 6, 0, 0)));
+    expect(right.y).toBeCloseTo(-0.5, 5);
+    // тангаж 20° вверх: нос (−z) поднимается
+    const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(toScene(euler(0, (20 * Math.PI) / 180, 0)));
+    expect(nose.y).toBeCloseTo(Math.sin((20 * Math.PI) / 180), 5);
+    // курс 90° (восток): нос смотрит на +x сцены
+    const east = new THREE.Vector3(0, 0, -1).applyQuaternion(toScene(euler(0, 0, Math.PI / 2)));
+    expect(east.x).toBeCloseTo(1, 5);
   });
 });

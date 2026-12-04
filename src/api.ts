@@ -392,7 +392,18 @@ export interface SimFrame {
   /** команды моторов 0..1 и обороты, Гц */
   m: number[];
   hz: number[];
+  /** самолёт (src/sitl_plane/main.cpp); нет — коптер */
+  veh?: "plane";
+  /** самолёт: элероны, руль высоты, руль направления (−1..1), закрылки */
+  srv?: [number, number, number, number];
+  /** самолёт: воздушная скорость, м/с */
+  as?: number;
+  /** самолёт: режим автопилота, как его называет прошивка */
+  mode?: string;
 }
+
+/** Борт симулятора: коптер (env sitl) или самолёт (env sitl-plane). */
+export type SimVehicle = "copter" | "plane";
 
 export interface SitlStatus {
   exe: string | null;
@@ -512,15 +523,15 @@ export const api = {
   bbDownload: (flight: number, project: string | null) => invoke<string>("blackbox_download", { flight, project }),
   bbFiles: (project: string | null) => invoke<LogFile[]>("blackbox_files", { project }),
   bbRead: (path: string) => invoke<ArrayBuffer>("blackbox_read", { path }),
-  /** Симулятор (SITL) в копии исходников dir: собран ли, запущен ли. */
-  sitlStatus: (dir: string) => invoke<SitlStatus>("sitl_status", { dir }),
-  /** Запустить; имя порта — для linkStart. */
-  sitlStart: (dir: string) => invoke<string>("sitl_start", { dir }),
+  /** Симулятор (SITL) борта vehicle в копии исходников dir: собран ли, запущен ли. */
+  sitlStatus: (dir: string, vehicle: SimVehicle = "copter") => invoke<SitlStatus>("sitl_status", { dir, vehicle }),
+  /** Запустить; имя порта — для linkStart. Запущен другой борт — он останавливается. */
+  sitlStart: (dir: string, vehicle: SimVehicle = "copter") => invoke<string>("sitl_start", { dir, vehicle }),
   sitlStop: () => invoke<void>("sitl_stop"),
-  /** Стереть настройки симулятора (останавливает его). */
-  sitlReset: () => invoke<void>("sitl_reset"),
-  /** pio run -e sitl; строки — task-log с task = "build". */
-  sitlBuild: (dir: string) => invoke<boolean>("sitl_build", { dir }),
+  /** Стереть настройки симулятора этого борта (останавливает его). */
+  sitlReset: (vehicle: SimVehicle = "copter") => invoke<void>("sitl_reset", { vehicle }),
+  /** pio run -e sitl (самолёт — sitl-plane); строки — task-log с task = "build". */
+  sitlBuild: (dir: string, vehicle: SimVehicle = "copter") => invoke<boolean>("sitl_build", { dir, vehicle }),
 };
 
 /** Этап прошивки с телефона: bootloader → erase → write → verify → done, доля 0..1. */

@@ -6,7 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { MutableRefObject, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-import type { SimFrame } from "../../api";
+import type { SimFrame, SimVehicle } from "../../api";
 import { nedToScene, quatToScene } from "../../core/sim";
 
 export type SimCamera = "chase" | "fpv" | "ground";
@@ -284,11 +284,119 @@ function Quad({ frameRef }: { frameRef: MutableRefObject<FrameRef> }) {
   );
 }
 
+// ---------------- самолёт ----------------
+//
+// Модель ~1,2 м размахом (как PlaneSim прошивки), нос −z, право +x. Рули
+// поворачиваются по "srv" кадра: элероны (+ крен вправо: правый вверх), руль
+// высоты (+ нос вверх: задняя кромка вверх), руль направления (+ нос вправо:
+// кромка влево), закрылки — обе кромки вниз.
+
+const SURFACE_RAD = 0.45; // полный ход руля
+
+function Surface({
+  position,
+  size,
+  angle,
+  axis,
+}: {
+  position: [number, number, number];
+  size: [number, number, number];
+  angle: () => number;
+  axis: "x" | "y";
+}) {
+  const hinge = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (hinge.current) hinge.current.rotation[axis] = angle();
+  });
+  return (
+    <group ref={hinge} position={position}>
+      <mesh position={[0, 0, size[2] / 2]} castShadow>
+        <boxGeometry args={size} />
+        <meshStandardMaterial color="#f08a24" roughness={0.6} />
+      </mesh>
+    </group>
+  );
+}
+
+function PlaneModel({ frameRef }: { frameRef: MutableRefObject<FrameRef> }) {
+  const blades = useRef<THREE.Group>(null);
+  const disc = useRef<THREE.Mesh>(null);
+  useFrame((_, dt) => {
+    const hz = frameRef.current.frame?.hz[0] ?? 0;
+    if (blades.current) {
+      blades.current.rotation.z += Math.min(hz, 9) * Math.PI * 2 * dt;
+      blades.current.visible = hz < 60;
+    }
+    if (disc.current) {
+      (disc.current.material as THREE.MeshBasicMaterial).opacity = Math.min(0.3, hz / 400);
+      disc.current.visible = hz > 5;
+    }
+  });
+  const srv = (i: number) => frameRef.current.frame?.srv?.[i] ?? 0;
+  const flap = () => Math.max(0, srv(3)) * 0.6;
+  const body = "#e8edf2";
+  return (
+    <group position={[0, 0.06, 0]}>
+      {/* фюзеляж и нос */}
+      <mesh castShadow>
+        <boxGeometry args={[0.09, 0.09, 0.95]} />
+        <meshStandardMaterial color={body} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0, -0.5]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
+        <coneGeometry args={[0.055, 0.1, 16]} />
+        <meshStandardMaterial color="#2c3440" roughness={0.5} />
+      </mesh>
+      {/* крыло сверху */}
+      <mesh position={[0, 0.05, -0.12]} castShadow>
+        <boxGeometry args={[1.2, 0.014, 0.18]} />
+        <meshStandardMaterial color={body} roughness={0.5} />
+      </mesh>
+      <Surface position={[-0.42, 0.05, -0.03]} size={[0.34, 0.01, 0.05]} axis="x" angle={() => SURFACE_RAD * srv(0) + flap()} />
+      <Surface position={[0.42, 0.05, -0.03]} size={[0.34, 0.01, 0.05]} axis="x" angle={() => -SURFACE_RAD * srv(0) + flap()} />
+      {/* хвост */}
+      <mesh position={[0, 0.02, 0.4]} castShadow>
+        <boxGeometry args={[0.42, 0.01, 0.1]} />
+        <meshStandardMaterial color={body} roughness={0.5} />
+      </mesh>
+      <Surface position={[0, 0.02, 0.45]} size={[0.42, 0.008, 0.05]} axis="x" angle={() => -SURFACE_RAD * srv(1)} />
+      <mesh position={[0, 0.11, 0.4]} castShadow>
+        <boxGeometry args={[0.01, 0.16, 0.1]} />
+        <meshStandardMaterial color={body} roughness={0.5} />
+      </mesh>
+      <group position={[0, 0.11, 0.45]}>
+        <Surface position={[0, 0, 0]} size={[0.008, 0.16, 0.05]} axis="y" angle={() => -SURFACE_RAD * srv(2)} />
+      </group>
+      {/* винт на носу */}
+      <group position={[0, 0, -0.56]}>
+        <group ref={blades}>
+          <mesh>
+            <boxGeometry args={[0.24, 0.02, 0.006]} />
+            <meshStandardMaterial color="#111" transparent opacity={0.9} />
+          </mesh>
+        </group>
+        <mesh ref={disc}>
+          <circleGeometry args={[0.12, 32]} />
+          <meshBasicMaterial color="#cfd8e0" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+      {/* шасси */}
+      {[-0.12, 0.12].map((x) => (
+        <mesh key={x} position={[x, -0.05, -0.22]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.03, 0.03, 0.015, 16]} />
+          <meshStandardMaterial color="#111" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 // ---------------- движение, камеры, след ----------------
 
 const TRAIL = 900;
 
-function Rig({ frameRef, camera }: { frameRef: MutableRefObject<FrameRef>; camera: SimCamera }) {
+function Rig({ frameRef, camera, vehicle }: { frameRef: MutableRefObject<FrameRef>; camera: SimCamera; vehicle: SimVehicle }) {
+  const isPlane = vehicle === "plane";
+  const lift = isPlane ? 0 : MODEL_LIFT;
   const quad = useRef<THREE.Group>(null);
   const shadowBlob = useRef<THREE.Mesh>(null);
   const sun = useRef<THREE.DirectionalLight>(null);
@@ -317,14 +425,14 @@ function Rig({ frameRef, camera }: { frameRef: MutableRefObject<FrameRef>; camer
       const age = Math.min(0.1, Math.max(0, (performance.now() - ref.at) / 1000));
       const moving = !f.gnd;
       const p = nedToScene([f.pos[0] + (moving ? f.vel[0] * age : 0), f.pos[1] + (moving ? f.vel[1] * age : 0), f.pos[2] + (moving ? f.vel[2] * age : 0)]);
-      g.position.set(p[0], p[1] + MODEL_LIFT, p[2]);
+      g.position.set(p[0], p[1] + lift, p[2]);
       const [x, y, z, w] = quatToScene(f.q);
       target.set(x, y, z, w);
       g.quaternion.slerp(target, 1 - Math.exp(-dt * 30));
     }
 
     // тень-пятно и солнце с тенью — за коптером
-    const h = Math.max(0, g.position.y - MODEL_LIFT);
+    const h = Math.max(0, g.position.y - lift);
     if (shadowBlob.current) {
       shadowBlob.current.position.set(g.position.x, 0.01, g.position.z);
       const s = 1 + h * 0.15;
@@ -363,7 +471,7 @@ function Rig({ frameRef, camera }: { frameRef: MutableRefObject<FrameRef>; camer
     if (camera === "fpv") {
       tmp.q.copy(g.quaternion).multiply(tmp.tilt);
       pc.quaternion.copy(tmp.q);
-      tmp.v.set(0, 0.03, -0.05).applyQuaternion(g.quaternion).add(g.position);
+      tmp.v.set(0, isPlane ? 0.12 : 0.03, isPlane ? -0.3 : -0.05).applyQuaternion(g.quaternion).add(g.position);
       pc.position.copy(tmp.v);
       fov = 105;
     } else if (camera === "chase") {
@@ -372,8 +480,9 @@ function Rig({ frameRef, camera }: { frameRef: MutableRefObject<FrameRef>; camer
       nose.y = 0;
       if (nose.lengthSq() < 1e-4) nose.set(0, 0, -1);
       nose.normalize();
-      const want = tmp.v.copy(g.position).addScaledVector(nose, -1.3);
-      want.y = Math.max(0.25, g.position.y + 0.45);
+      // самолёт больше и быстрее — камера дальше и выше
+      const want = tmp.v.copy(g.position).addScaledVector(nose, isPlane ? -4 : -1.3);
+      want.y = Math.max(0.25, g.position.y + (isPlane ? 1.1 : 0.45));
       pc.position.lerp(want, 1 - Math.exp(-dt * 5));
       if (pc.position.y < 0.2) pc.position.y = 0.2;
       pc.lookAt(g.position.x + nose.x * 0.6, g.position.y + 0.1, g.position.z + nose.z * 0.6);
@@ -394,7 +503,7 @@ function Rig({ frameRef, camera }: { frameRef: MutableRefObject<FrameRef>; camer
   return (
     <>
       <group ref={quad} visible={camera !== "fpv"}>
-        <Quad frameRef={frameRef} />
+        {isPlane ? <PlaneModel frameRef={frameRef} /> : <Quad frameRef={frameRef} />}
       </group>
       <mesh ref={shadowBlob} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.12, 24]} />
@@ -418,7 +527,15 @@ function Rig({ frameRef, camera }: { frameRef: MutableRefObject<FrameRef>; camer
   );
 }
 
-export function SimScene({ frameRef, camera }: { frameRef: MutableRefObject<FrameRef>; camera: SimCamera }) {
+export function SimScene({
+  frameRef,
+  camera,
+  vehicle = "copter",
+}: {
+  frameRef: MutableRefObject<FrameRef>;
+  camera: SimCamera;
+  vehicle?: SimVehicle;
+}) {
   return (
     <Canvas
       className="sim-canvas"
@@ -435,7 +552,7 @@ export function SimScene({ frameRef, camera }: { frameRef: MutableRefObject<Fram
       <Pad />
       <Trees />
       <Gates />
-      <Rig frameRef={frameRef} camera={camera} />
+      <Rig frameRef={frameRef} camera={camera} vehicle={vehicle} />
     </Canvas>
   );
 }

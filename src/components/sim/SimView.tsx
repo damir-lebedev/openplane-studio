@@ -1,21 +1,26 @@
-// Вкладка «Симулятор»: наша прошивка коптера, собранная для ПК (SITL), летает
-// в 3D прямо в приложении. Связь с ней — как с платой (порт tcp:), поэтому
-// консоль, настройки коптера и живые кадры работают как на железе. Пульт —
-// настоящий (TX12 и др. в режиме USB-джойстика), геймпад или клавиатура.
-import { Gamepad2, Keyboard, Play, Radio, RotateCcw, Square, Wrench } from "lucide-react";
+// Вкладка «Симулятор»: наша прошивка, собранная для ПК (SITL), летает в 3D
+// прямо в приложении. Борт — коптер (env sitl) или самолёт (env sitl-plane:
+// собирается в копии для сборки текущего самолёта с его plane.json, как перед
+// прошивкой). Связь с ней — как с платой (порт tcp:), поэтому консоль,
+// настройки и живые кадры работают как на железе. Пульт — настоящий (TX12 и
+// др. в режиме USB-джойстика), геймпад или клавиатура; F — «выключить пульт»
+// (репетиция failsafe), L — бросок самолёта с руки.
+import { Gamepad2, Keyboard, Plane, Play, Power, Radio, RotateCcw, Send, Square, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api, errorText, isSimPort, onSimFrame, onTaskLog, SimFrame } from "../../api";
+import { api, errorText, isSimPort, onSimFrame, onTaskLog, SimFrame, SimVehicle } from "../../api";
+import { configHash, toFirmwareConfig } from "../../core/project";
 import {
   defaultRadioMap,
   gamepadChannels,
+  hudMode,
+  LAUNCH_COMMAND,
   gamepadToggles,
   InputKind,
   keyboardChannels,
   keyboardStep,
   keyboardToggle,
   KeyState,
-  modeOf,
   neutral,
   padKind,
   pressedEdges,
@@ -24,6 +29,7 @@ import {
   rcCommand,
   SIM_CHANNELS,
   speeds,
+  switchPosition,
   Toggles,
 } from "../../core/sim";
 import { N_, t } from "../../i18n";
@@ -33,6 +39,32 @@ import { FrameRef, SimCamera, SimScene } from "./SimScene";
 import "../../sim.css";
 
 const MAP_KEY = "openplane.sim.radioMap";
+const VEHICLE_KEY = "openplane.sim.vehicle";
+const PLANE_DIR_KEY = "openplane.sim.planeDir";
+
+function loadVehicle(): SimVehicle {
+  try {
+    return localStorage.getItem(VEHICLE_KEY) === "copter" ? "copter" : "plane";
+  } catch {
+    return "plane";
+  }
+}
+
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* не сохранится — не беда */
+  }
+}
+
+function recalled(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 const CHANNEL_NAMES = [N_("Крен"), N_("Тангаж"), N_("Газ"), N_("Рысканье"), "ARM", "SwB", N_("Режим"), "SwD", "VrA", "VrB"];
 
 function loadMap(): RadioMap {
@@ -74,7 +106,15 @@ export function SimView() {
   const disconnect = useApp((s) => s.disconnect);
   const setSection = useApp((s) => s.setSection);
   const toast = useApp((s) => s.toast);
-  const dir = settings.firmwareSource ?? "";
+  const manifest = useApp((s) => s.manifest);
+  const planes = useApp((s) => s.planes);
+  const currentId = useApp((s) => s.currentId);
+  const source = settings.firmwareSource ?? "";
+  const [vehicle, setVehicle] = useState<SimVehicle>(loadVehicle);
+  const plane = planes.find((p) => p.id === currentId) ?? null;
+  // самолёт собирается в копии для сборки этого самолёта (там его plane.json); без самолёта в ангаре — в исходниках
+  const [planeDir, setPlaneDir] = useState<string | null>(() => recalled(PLANE_DIR_KEY));
+  const dir = vehicle === "plane" && plane && planeDir ? planeDir : source;
 
   const [built, setBuilt] = useState<boolean | null>(null);
   const [building, setBuilding] = useState(false);
@@ -95,7 +135,11 @@ export function SimView() {
   const padAxes = useRef<number[]>([]);
   const keys = useRef(new Set<string>());
   // клавиатура — ALTHOLD: газ 50 % держит высоту (в ANGLE клавишами 5" улетает на сотни метров)
+  // у самолёта то же положение — SwC посередине (по умолчанию STABILIZE)
   const keyState = useRef<KeyState>({ throttle: 0, toggles: { arm: false, mode: "ALTHOLD" } });
+  const [rcOff, setRcOff] = useState(false);
+  const rcOffRef = useRef(false);
+  rcOffRef.current = rcOff;
   const padToggles = useRef<Toggles>({ arm: false, mode: "ALTHOLD" });
   const padButtons = useRef<boolean[]>([]);
   const flight = useRef({ s: 0, last: 0 });
@@ -103,12 +147,12 @@ export function SimView() {
   const refreshStatus = useCallback(async () => {
     if (!dir) return setBuilt(null);
     try {
-      const st = await api.sitlStatus(dir);
+      const st = await api.sitlStatus(dir, vehicle);
       setBuilt(!!st.exe);
     } catch {
       setBuilt(null);
     }
-  }, [dir]);
+  }, [dir, vehicle]);
 
   useEffect(() => {
     void refreshStatus();
@@ -155,6 +199,14 @@ export function SimView() {
       if (e.code === "KeyR" && !e.repeat) {
         void api.linkCommand("sim reset").catch(() => {});
         frameRef.current.resets++;
+        return;
+      }
+      if (e.code === "KeyF" && !e.repeat) {
+        setRcOff((v) => !v);
+        return;
+      }
+      if (e.code === "KeyL" && !e.repeat) {
+        void api.linkCommand(LAUNCH_COMMAND).catch(() => {});
         return;
       }
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
@@ -207,18 +259,39 @@ export function SimView() {
       if (kind !== lastKind) setActiveInput((lastKind = kind));
       const name = pad?.id ?? null;
       if (name !== lastPad) setPadName((lastPad = name));
-      void api.linkCommand(rcCommand(ch)).catch(() => {});
+      // «пульт выключен»: каналы не идут — через 0,3 с прошивка видит потерю связи
+      if (!rcOffRef.current) void api.linkCommand(rcCommand(ch)).catch(() => {});
     }, 20);
     return () => clearInterval(timer);
   }, [running]);
 
+  function chooseVehicle(v: SimVehicle) {
+    setVehicle(v);
+    remember(VEHICLE_KEY, v);
+  }
+
+  /** Самолёт из ангара: копия для сборки с его plane.json (как перед прошивкой). */
+  async function preparePlane(): Promise<string> {
+    if (!plane || !manifest) return source;
+    const commit = await api.firmwareCommit(source);
+    const config = toFirmwareConfig(manifest, plane);
+    config.project = { plane: plane.name, configHash: await configHash(config, commit), commit, boardEnv: plane.board };
+    const prepared = await api.firmwarePrepare(source, plane.id);
+    const applied = await api.firmwareApply(source, prepared.dir, config);
+    if (!applied.ok) throw new Error((applied.errors ?? []).join("\n") || t("Конфигурация не записалась"));
+    setPlaneDir(prepared.dir);
+    remember(PLANE_DIR_KEY, prepared.dir);
+    return prepared.dir;
+  }
+
   async function build() {
-    if (!dir) return;
+    if (!source) return;
     setBuilding(true);
     setError(null);
     setLog([]);
     try {
-      const ok = await api.sitlBuild(dir);
+      const where = vehicle === "plane" ? await preparePlane() : source;
+      const ok = await api.sitlBuild(where, vehicle);
       if (!ok) setError(t("Сборка не удалась — смотрите вывод ниже"));
     } catch (e) {
       setError(errorText(e));
@@ -233,10 +306,11 @@ export function SimView() {
     setStarting(true);
     setError(null);
     try {
-      const port = await api.sitlStart(dir);
+      const port = await api.sitlStart(dir, vehicle);
       await connect(port, true);
       frameRef.current.resets++;
       flight.current.s = 0;
+      setRcOff(false);
     } catch (e) {
       const text = errorText(e);
       if (text.startsWith("SITL_NOT_BUILT")) setBuilt(false);
@@ -253,7 +327,7 @@ export function SimView() {
   }
 
   async function resetSettings() {
-    await api.sitlReset().catch((e) => toast("err", errorText(e)));
+    await api.sitlReset(vehicle).catch((e) => toast("err", errorText(e)));
     await disconnect(true);
     frameRef.current.frame = null;
     toast("info", t("Настройки симулятора стёрты — как новая плата"));
@@ -275,20 +349,27 @@ export function SimView() {
   const sp = f ? speeds(f.vel) : { ground: 0, climb: 0 };
   const alt = f ? -f.pos[2] : 0;
   const armSwitch = hud.ch[4] > 1500;
-  const mode = clive?.mode ?? modeOf(hud.ch[6]);
+  const isPlane = f ? f.veh === "plane" : vehicle === "plane";
+  const mode = hudMode(f, clive?.mode, hud.ch[6]);
   const hint = !f
     ? null
-    : !f.rc
-      ? t("Нет сигнала пульта")
-      : f.arm
-        ? null
-        : armSwitch
-          ? t("ARM не дан: газ вниз, затем снова ARM; причина — в консоли (s)")
-          : activeInput === "keyboard"
-            ? t("Пробел — ARM, W/S — газ, A/D — рысканье, стрелки — наклон, 1/2/3 — режим, C — камера, R — на старт")
-            : activeInput === "gamepad"
-              ? t("Газ вниз, A — ARM; X/Y/B — ANGLE/ALTHOLD/ACRO; C — камера, R — на старт")
-              : t("Газ вниз и тумблер ARM (CH5); C — камера, R — на старт");
+    : rcOff
+      ? t("Пульт выключен (F): прошивка в failsafe. F — включить")
+      : !f.rc
+        ? t("Нет сигнала пульта")
+        : f.arm
+          ? null
+          : armSwitch
+            ? t("ARM не дан: газ вниз, затем снова ARM; причина — в консоли (s)")
+            : isPlane
+              ? activeInput === "keyboard"
+                ? t("Пробел — ARM, W/S — газ, стрелки — элероны и руль высоты, A/D — руль направления, 1/2/3 — SwC, L — бросок с руки, F — выключить пульт, C — камера, R — на полосу")
+                : t("Газ вниз и ARM (CH5); SwC — режимы самолёта; L — бросок с руки, F — выключить пульт, R — на полосу")
+              : activeInput === "keyboard"
+                ? t("Пробел — ARM, W/S — газ, A/D — рысканье, стрелки — наклон, 1/2/3 — режим, C — камера, R — на старт")
+                : activeInput === "gamepad"
+                  ? t("Газ вниз, A — ARM; X/Y/B — ANGLE/ALTHOLD/ACRO; C — камера, R — на старт")
+                  : t("Газ вниз и тумблер ARM (CH5); C — камера, R — на старт");
 
   const inputOptions = useMemo(
     () => [
@@ -300,7 +381,7 @@ export function SimView() {
     [],
   );
 
-  if (!dir) {
+  if (!source) {
     return (
       <div className="sim sim-empty">
         <div className="sim-card">
@@ -345,7 +426,19 @@ export function SimView() {
                 ))}
               </select>
             </label>
-            <button className="btn small" onClick={backToStart} title={t("Коптер — на площадку (R)")}>
+            {isPlane && (
+              <button className="btn small" onClick={() => void api.linkCommand(LAUNCH_COMMAND).catch(() => {})} title={t("Бросок с руки (L)")}>
+                <Send size={14} /> {t("Бросок")}
+              </button>
+            )}
+            <button
+              className={`btn small ${rcOff ? "danger" : "ghost"}`}
+              onClick={() => setRcOff(!rcOff)}
+              title={t("Репетиция failsafe: каналы перестают идти, как при выключенном пульте (F)")}
+            >
+              <Power size={14} /> {rcOff ? t("Включить пульт") : t("Выключить пульт")}
+            </button>
+            <button className="btn small" onClick={backToStart} title={isPlane ? t("Самолёт — на полосу (R)") : t("Коптер — на площадку (R)")}>
               <RotateCcw size={14} /> {t("На старт")}
             </button>
             <button className="btn small ghost" onClick={() => void stop()}>
@@ -358,11 +451,14 @@ export function SimView() {
       <div className="sim-stage">
         {running ? (
           <>
-            <SimScene frameRef={frameRef} camera={camera} />
+            <SimScene frameRef={frameRef} camera={camera} vehicle={isPlane ? "plane" : "copter"} />
             <div className="sim-hud">
               <div className="sim-hud-left">
                 <span className={`sim-badge ${f?.arm ? "arm" : ""}`}>{f?.arm ? "ARMED" : "DISARMED"}</span>
-                <span className="sim-badge mode">{mode}</span>
+                <span className="sim-badge mode">
+                  {mode}
+                  {isPlane ? ` · SwC ${switchPosition(hud.ch[6])}` : ""}
+                </span>
                 <span className="sim-badge src">
                   {activeInput === "radio" ? <Radio size={13} /> : activeInput === "gamepad" ? <Gamepad2 size={13} /> : <Keyboard size={13} />}
                   {activeInput === "keyboard" ? t("Клавиатура") : padName ?? ""}
@@ -377,6 +473,12 @@ export function SimView() {
                   <small>{t("Скорость")}</small>
                   <b>{(sp.ground * 3.6).toFixed(0)}</b> {t("км/ч")}
                 </div>
+                {isPlane && (
+                  <div>
+                    <small>{t("Воздушная")}</small>
+                    <b>{f?.as !== undefined ? (f.as * 3.6).toFixed(0) : "—"}</b> {t("км/ч")}
+                  </div>
+                )}
                 <div>
                   <small>{t("Вертикальная")}</small>
                   <b>{sp.climb.toFixed(1)}</b> {t("м/с")}
@@ -425,11 +527,38 @@ export function SimView() {
           <div className="sim-empty">
             <div className="sim-card">
               <h2>{t("Наша прошивка летает прямо здесь")}</h2>
-              <p>
-                {t(
-                  "Прошивка коптера, собранная для компьютера: те же PID, фильтры, режимы и защиты, что на плате, а вместо датчиков — модель полёта. Настройки, консоль и живые данные работают как с настоящей платой.",
-                )}
-              </p>
+              <Seg
+                value={vehicle}
+                onChange={chooseVehicle}
+                options={[
+                  { value: "plane" as const, label: t("Самолёт") },
+                  { value: "copter" as const, label: t("Коптер") },
+                ]}
+              />
+              {vehicle === "plane" ? (
+                <>
+                  <p>
+                    {t(
+                      "Прошивка самолёта, собранная для компьютера: те же режимы, автопилот, возврат домой и failsafe, что на плате, а вместо датчиков — модель полёта. Репетиция первого полёта до поля: STABILIZE → CRUISE → RTH → выключить пульт → посадка.",
+                    )}
+                  </p>
+                  <p className="muted">
+                    {plane ? (
+                      <>
+                        <Plane size={13} /> {t("Настройки — самолёта «{name}» из ангара (как при прошивке).", { name: plane.name })}
+                      </>
+                    ) : (
+                      t("В ангаре нет самолёта — настройки прошивки по умолчанию.")
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p>
+                  {t(
+                    "Прошивка коптера, собранная для компьютера: те же PID, фильтры, режимы и защиты, что на плате, а вместо датчиков — модель полёта. Настройки, консоль и живые данные работают как с настоящей платой.",
+                  )}
+                </p>
+              )}
               <p className="muted">
                 {t("Управление: пульт по USB (режим джойстика), геймпад или клавиатура.")}
               </p>
@@ -450,7 +579,11 @@ export function SimView() {
                 ) : null}
               </div>
               {built === false && !building && (
-                <p className="muted">{t("Сборка один раз, около минуты; нужен компилятор C++ для компьютера (MinGW).")}</p>
+                <p className="muted">
+                  {vehicle === "plane"
+                    ? t("Сборка около минуты; после правок самолёта в ангаре — «Пересобрать». Нужен компилятор C++ для компьютера (MinGW).")
+                    : t("Сборка один раз, около минуты; нужен компилятор C++ для компьютера (MinGW).")}
+                </p>
               )}
               {log.length > 0 && <pre className="sim-log">{log.slice(-14).join("\n")}</pre>}
             </div>

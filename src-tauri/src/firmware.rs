@@ -139,8 +139,10 @@ pub fn prepare(app: &AppHandle, source: &Path, plane_id: &str) -> Res<Prepared> 
     let dest = cache_dir(app)?.join("builds").join(plane_id);
     fs::create_dir_all(&dest).map_err(err("папка сборки"))?;
 
+    // симулятор самолёта (env sitl-plane) собирается в той же копии: ему нужны фейки железа
+    let dirs = || COPY_DIRS.iter().chain(crate::source::NEEDED_TEST_DIRS.iter());
     let mut wanted: Vec<PathBuf> = Vec::new();
-    for d in COPY_DIRS {
+    for d in dirs() {
         let dir = source.join(d);
         if dir.is_dir() {
             collect(&dir, source, &mut wanted)?;
@@ -169,7 +171,7 @@ pub fn prepare(app: &AppHandle, source: &Path, plane_id: &str) -> Res<Prepared> 
 
     // Лишнее (удалённое из исходников) — убрать, кроме .pio и файлов приложения.
     let mut existing = Vec::new();
-    for d in COPY_DIRS {
+    for d in dirs() {
         let dir = dest.join(d);
         if dir.is_dir() {
             collect(&dir, &dest, &mut existing)?;

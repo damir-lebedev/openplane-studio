@@ -3461,5 +3461,19 @@
   "Полёт записан по телеметрии — файла чёрного ящика у него нет": "This flight was recorded from telemetry — it has no black box file",
   "Связь с бортом пропала в воздухе: налёт — до последнего кадра телеметрии": "Link to the aircraft was lost in the air: flight time counts up to the last telemetry frame",
   "Убрать из журнала (например, проверка моторов на столе)": "Remove from the logbook (e.g. a motor test on the bench)",
-  "полёт записан Studio по телеметрии, без чёрного ящика": "flight recorded by Studio from telemetry, without a black box"
+  "полёт записан Studio по телеметрии, без чёрного ящика": "flight recorded by Studio from telemetry, without a black box",
+  "Бросок": "Launch",
+  "Бросок с руки (L)": "Hand launch (L)",
+  "В ангаре нет самолёта — настройки прошивки по умолчанию.": "No plane in the hangar — default firmware settings.",
+  "Включить пульт": "Radio on",
+  "Воздушная": "Airspeed",
+  "Выключить пульт": "Radio off",
+  "Газ вниз и ARM (CH5); SwC — режимы самолёта; L — бросок с руки, F — выключить пульт, R — на полосу": "Throttle down and ARM (CH5); SwC — plane modes; L — hand launch, F — radio off, R — back to the runway",
+  "Настройки — самолёта «{name}» из ангара (как при прошивке).": "Settings of “{name}” from the hangar (same as when flashing).",
+  "Пробел — ARM, W/S — газ, стрелки — элероны и руль высоты, A/D — руль направления, 1/2/3 — SwC, L — бросок с руки, F — выключить пульт, C — камера, R — на полосу": "Space — ARM, W/S — throttle, arrows — ailerons and elevator, A/D — rudder, 1/2/3 — SwC, L — hand launch, F — radio off, C — camera, R — back to the runway",
+  "Прошивка самолёта, собранная для компьютера: те же режимы, автопилот, возврат домой и failsafe, что на плате, а вместо датчиков — модель полёта. Репетиция первого полёта до поля: STABILIZE → CRUISE → RTH → выключить пульт → посадка.": "The plane firmware built for the computer: the same modes, autopilot, return-to-home and failsafe as on the board, with a flight model instead of sensors. Rehearse the first flight before the field: STABILIZE → CRUISE → RTH → radio off → landing.",
+  "Пульт выключен (F): прошивка в failsafe. F — включить": "Radio off (F): the firmware is in failsafe. F — turn it back on",
+  "Репетиция failsafe: каналы перестают идти, как при выключенном пульте (F)": "Failsafe rehearsal: channels stop, as with the radio switched off (F)",
+  "Самолёт — на полосу (R)": "Plane back to the runway (R)",
+  "Сборка около минуты; после правок самолёта в ангаре — «Пересобрать». Нужен компилятор C++ для компьютера (MinGW).": "Building takes about a minute; after editing the plane in the hangar — “Rebuild”. Needs a C++ compiler for the computer (MinGW)."
 }
