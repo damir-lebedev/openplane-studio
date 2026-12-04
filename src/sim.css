@@ -40,6 +40,19 @@
   color: var(--text-2);
 }
 
+.sim-craft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--text-2);
+}
+
+.sim-craft select {
+  flex: 1;
+  min-width: 0;
+}
+
 .sim-stage {
   position: relative;
   flex: 1;

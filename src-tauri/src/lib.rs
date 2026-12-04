@@ -535,9 +535,9 @@ fn sitl_status(state: State<'_, sitl::SitlState>, dir: String, vehicle: Option<S
 
 /// Запустить симулятор (если ещё нет) — имя порта для link_start.
 #[tauri::command]
-async fn sitl_start(app: AppHandle, dir: String, vehicle: Option<String>) -> Res<String> {
+async fn sitl_start(app: AppHandle, dir: String, vehicle: Option<String>, craft: Option<String>) -> Res<String> {
     let vehicle = sitl::Vehicle::parse(vehicle.as_deref().unwrap_or(""));
-    blocking(move || app.state::<sitl::SitlState>().start(Path::new(&dir), vehicle)).await
+    blocking(move || app.state::<sitl::SitlState>().start(Path::new(&dir), vehicle, craft.as_deref())).await
 }
 
 #[tauri::command]
@@ -551,11 +551,11 @@ async fn sitl_stop(app: AppHandle) -> Res<()> {
 }
 
 #[tauri::command]
-async fn sitl_reset(app: AppHandle, vehicle: Option<String>) -> Res<()> {
+async fn sitl_reset(app: AppHandle, vehicle: Option<String>, craft: Option<String>) -> Res<()> {
     let vehicle = sitl::Vehicle::parse(vehicle.as_deref().unwrap_or(""));
     blocking(move || {
         app.state::<link::LinkState>().stop()?;
-        app.state::<sitl::SitlState>().reset_settings(vehicle)
+        app.state::<sitl::SitlState>().reset_settings(vehicle, craft.as_deref())
     })
     .await
 }

@@ -4,11 +4,12 @@
 // прошивкой). Связь с ней — как с платой (порт tcp:), поэтому консоль,
 // настройки и живые кадры работают как на железе. Пульт — настоящий (TX12 и
 // др. в режиме USB-джойстика), геймпад или клавиатура; F — «выключить пульт»
-// (репетиция failsafe), L — бросок самолёта с руки.
+// (репетиция failsafe), L — бросок самолёта с руки. Борт — любой из ангара
+// (P83): у каждого своя копия сборки и свой «флеш» симулятора.
 import { Gamepad2, Keyboard, Plane, Play, Power, Radio, RotateCcw, Send, Square, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api, errorText, isSimPort, onSimFrame, onTaskLog, SimFrame, SimVehicle } from "../../api";
+import { api, errorText, isSimPort, onSimFrame, onTaskLog, SimFrame, SitlStatus, SimVehicle } from "../../api";
 import { configHash, toFirmwareConfig } from "../../core/project";
 import {
   crashText,
@@ -33,6 +34,7 @@ import {
   switchPosition,
   Toggles,
 } from "../../core/sim";
+import { buildState, pickCraft, planeDirKey, simCrafts } from "../../core/simCraft";
 import { N_, t } from "../../i18n";
 import { useApp } from "../../store";
 import { Seg } from "../ui";
@@ -41,7 +43,7 @@ import "../../sim.css";
 
 const MAP_KEY = "openplane.sim.radioMap";
 const VEHICLE_KEY = "openplane.sim.vehicle";
-const PLANE_DIR_KEY = "openplane.sim.planeDir";
+const CRAFT_KEY = "openplane.sim.craft";
 
 function loadVehicle(): SimVehicle {
   try {
@@ -110,14 +112,24 @@ export function SimView() {
   const manifest = useApp((s) => s.manifest);
   const planes = useApp((s) => s.planes);
   const currentId = useApp((s) => s.currentId);
+  const copters = useApp((s) => s.copters);
+  const copterId = useApp((s) => s.copterId);
   const source = settings.firmwareSource ?? "";
-  const [vehicle, setVehicle] = useState<SimVehicle>(loadVehicle);
-  const plane = planes.find((p) => p.id === currentId) ?? null;
-  // самолёт собирается в копии для сборки этого самолёта (там его plane.json); без самолёта в ангаре — в исходниках
-  const [planeDir, setPlaneDir] = useState<string | null>(() => recalled(PLANE_DIR_KEY));
-  const dir = vehicle === "plane" && plane && planeDir ? planeDir : source;
+  // борт: из ангара (по умолчанию — текущий) или «без ангара» ("") с выбором вида
+  const crafts = useMemo(() => simCrafts(planes, copters), [planes, copters]);
+  const [chosen, setChosen] = useState<string | null>(() => recalled(CRAFT_KEY));
+  const craftId = pickCraft(crafts, chosen, currentId, copterId);
+  const craft = crafts.find((c) => c.id === craftId) ?? null;
+  const [bareVehicle, setBareVehicle] = useState<SimVehicle>(loadVehicle);
+  const vehicle: SimVehicle = craft ? craft.vehicle : bareVehicle;
+  const plane = craft?.vehicle === "plane" ? planes.find((p) => p.id === craft.id) ?? null : null;
+  // самолёт собирается в своей копии для сборки (там его plane.json); коптер и «без ангара» — в исходниках
+  const [dirTick, setDirTick] = useState(0);
+  const dir = useMemo(() => (plane ? recalled(planeDirKey(plane.id)) : source), [plane, source, dirTick]);
+  // хэш конфигурации самолёта сейчас — сравнить с меткой сборки
+  const [want, setWant] = useState<string | null>(null);
 
-  const [built, setBuilt] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<SitlStatus | null>(null);
   const [building, setBuilding] = useState(false);
   const [starting, setStarting] = useState(false);
   const [log, setLog] = useState<string[]>([]);
@@ -146,18 +158,38 @@ export function SimView() {
   const flight = useRef({ s: 0, last: 0 });
 
   const refreshStatus = useCallback(async () => {
-    if (!dir) return setBuilt(null);
+    if (!dir) return setStatus(null);
     try {
-      const st = await api.sitlStatus(dir, vehicle);
-      setBuilt(!!st.exe);
+      setStatus(await api.sitlStatus(dir, vehicle));
     } catch {
-      setBuilt(null);
+      setStatus(null);
     }
   }, [dir, vehicle]);
 
   useEffect(() => {
     void refreshStatus();
   }, [refreshStatus]);
+
+  useEffect(() => {
+    let live = true;
+    setWant(null);
+    if (!plane || !manifest || !source) return;
+    void (async () => {
+      try {
+        const commit = await api.firmwareCommit(source);
+        const hash = await configHash(toFirmwareConfig(manifest, plane), commit);
+        if (live) setWant(hash);
+      } catch {
+        /* не посчитали — не мешаем запуску */
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [plane, manifest, source]);
+
+  const state = buildState(status?.exe ?? null, status?.config ?? null, want);
+  const built = state !== "missing";
 
   // кадры модели — мимо стора (30 Гц), HUD — 10 раз в секунду
   useEffect(() => {
@@ -267,8 +299,15 @@ export function SimView() {
   }, [running]);
 
   function chooseVehicle(v: SimVehicle) {
-    setVehicle(v);
+    setBareVehicle(v);
     remember(VEHICLE_KEY, v);
+  }
+
+  function chooseCraft(id: string) {
+    setChosen(id);
+    remember(CRAFT_KEY, id);
+    setError(null);
+    setLog([]);
   }
 
   /** Самолёт из ангара: копия для сборки с его plane.json (как перед прошивкой). */
@@ -280,8 +319,8 @@ export function SimView() {
     const prepared = await api.firmwarePrepare(source, plane.id);
     const applied = await api.firmwareApply(source, prepared.dir, config);
     if (!applied.ok) throw new Error((applied.errors ?? []).join("\n") || t("Конфигурация не записалась"));
-    setPlaneDir(prepared.dir);
-    remember(PLANE_DIR_KEY, prepared.dir);
+    remember(planeDirKey(plane.id), prepared.dir);
+    setDirTick((n) => n + 1);
     return prepared.dir;
   }
 
@@ -291,7 +330,7 @@ export function SimView() {
     setError(null);
     setLog([]);
     try {
-      const where = vehicle === "plane" ? await preparePlane() : source;
+      const where = plane ? await preparePlane() : source;
       const ok = await api.sitlBuild(where, vehicle);
       if (!ok) setError(t("Сборка не удалась — смотрите вывод ниже"));
     } catch (e) {
@@ -307,14 +346,14 @@ export function SimView() {
     setStarting(true);
     setError(null);
     try {
-      const port = await api.sitlStart(dir, vehicle);
+      const port = await api.sitlStart(dir, vehicle, craft?.id ?? null);
       await connect(port, true);
       frameRef.current.resets++;
       flight.current.s = 0;
       setRcOff(false);
     } catch (e) {
       const text = errorText(e);
-      if (text.startsWith("SITL_NOT_BUILT")) setBuilt(false);
+      if (text.startsWith("SITL_NOT_BUILT")) void refreshStatus();
       else setError(text);
     } finally {
       setStarting(false);
@@ -328,7 +367,7 @@ export function SimView() {
   }
 
   async function resetSettings() {
-    await api.sitlReset(vehicle).catch((e) => toast("err", errorText(e)));
+    await api.sitlReset(vehicle, craft?.id ?? null).catch((e) => toast("err", errorText(e)));
     await disconnect(true);
     frameRef.current.frame = null;
     toast("info", t("Настройки симулятора стёрты — как новая плата"));
@@ -455,6 +494,7 @@ export function SimView() {
             <SimScene frameRef={frameRef} camera={camera} vehicle={isPlane ? "plane" : "copter"} />
             <div className="sim-hud">
               <div className="sim-hud-left">
+                {craft && <span className="sim-badge src">{craft.name}</span>}
                 <span className={`sim-badge ${f?.arm ? "arm" : ""}`}>{f?.arm ? "ARMED" : "DISARMED"}</span>
                 <span className="sim-badge mode">
                   {mode}
@@ -536,14 +576,44 @@ export function SimView() {
           <div className="sim-empty">
             <div className="sim-card">
               <h2>{t("Наша прошивка летает прямо здесь")}</h2>
-              <Seg
-                value={vehicle}
-                onChange={chooseVehicle}
-                options={[
-                  { value: "plane" as const, label: t("Самолёт") },
-                  { value: "copter" as const, label: t("Коптер") },
-                ]}
-              />
+              <label className="sim-craft">
+                {t("Борт")}
+                <select value={craftId} onChange={(e) => chooseCraft(e.target.value)}>
+                  {crafts.some((c) => c.vehicle === "plane") && (
+                    <optgroup label={t("Самолёты")}>
+                      {crafts
+                        .filter((c) => c.vehicle === "plane")
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} · {c.board}
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
+                  {crafts.some((c) => c.vehicle === "copter") && (
+                    <optgroup label={t("Коптеры")}>
+                      {crafts
+                        .filter((c) => c.vehicle === "copter")
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} · {c.board}
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
+                  <option value="">{t("Без ангара — настройки по умолчанию")}</option>
+                </select>
+              </label>
+              {!craft && (
+                <Seg
+                  value={vehicle}
+                  onChange={chooseVehicle}
+                  options={[
+                    { value: "plane" as const, label: t("Самолёт") },
+                    { value: "copter" as const, label: t("Коптер") },
+                  ]}
+                />
+              )}
               {vehicle === "plane" ? (
                 <>
                   <p>
@@ -557,28 +627,38 @@ export function SimView() {
                         <Plane size={13} /> {t("Настройки — самолёта «{name}» из ангара (как при прошивке).", { name: plane.name })}
                       </>
                     ) : (
-                      t("В ангаре нет самолёта — настройки прошивки по умолчанию.")
+                      t("Без ангара — настройки прошивки по умолчанию.")
                     )}
                   </p>
                 </>
               ) : (
-                <p>
-                  {t(
-                    "Прошивка коптера, собранная для компьютера: те же PID, фильтры, режимы и защиты, что на плате, а вместо датчиков — модель полёта. Настройки, консоль и живые данные работают как с настоящей платой.",
+                <>
+                  <p>
+                    {t(
+                      "Прошивка коптера, собранная для компьютера: те же PID, фильтры, режимы и защиты, что на плате, а вместо датчиков — модель полёта. Настройки, консоль и живые данные работают как с настоящей платой.",
+                    )}
+                  </p>
+                  {craft && (
+                    <p className="muted">
+                      {t("Коптер «{name}»: свои настройки симулятора; масса, винт и мотор — настройкой copter_build в консоли.", { name: craft.name })}
+                    </p>
                   )}
-                </p>
+                </>
               )}
               <p className="muted">
                 {t("Управление: пульт по USB (режим джойстика), геймпад или клавиатура.")}
               </p>
               {error && <div className="sim-error">{error}</div>}
+              {state === "stale" && !building && (
+                <div className="sim-error">{t("Пересоберите: настройки самолёта менялись после сборки симулятора.")}</div>
+              )}
               <div className="sim-actions">
                 {built ? (
-                  <button className="btn primary" disabled={starting || building} onClick={() => void start()}>
+                  <button className={`btn ${state === "ready" ? "primary" : "ghost"}`} disabled={starting || building} onClick={() => void start()}>
                     <Play size={15} /> {starting ? t("Запускаю…") : t("Запустить симулятор")}
                   </button>
                 ) : null}
-                <button className={`btn ${built ? "ghost" : "primary"}`} disabled={building || starting} onClick={() => void build()}>
+                <button className={`btn ${state === "ready" ? "ghost" : "primary"}`} disabled={building || starting} onClick={() => void build()}>
                   <Wrench size={15} /> {building ? t("Собираю…") : built ? t("Пересобрать") : t("Собрать симулятор")}
                 </button>
                 {built ? (
@@ -587,7 +667,7 @@ export function SimView() {
                   </button>
                 ) : null}
               </div>
-              {built === false && !building && (
+              {!built && !building && (
                 <p className="muted">
                   {vehicle === "plane"
                     ? t("Сборка около минуты; после правок самолёта в ангаре — «Пересобрать». Нужен компилятор C++ для компьютера (MinGW).")

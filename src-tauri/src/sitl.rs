@@ -9,6 +9,11 @@
 //! src/sitl_plane/main.cpp, порт 5762): самолёт собирается в копии исходников
 //! для сборки этого самолёта (firmware::prepare + opconfig apply с plane.json),
 //! поэтому в симуляторе летают его настройки.
+//!
+//! Борт из ангара (P83): «флеш» — свой у каждого (sitl/<id>.bin), чтобы
+//! калибровки и автотриммер бортов не смешивались; после удачной сборки рядом
+//! с exe — метка с хэшем конфигурации копии (OP_CONFIG_HASH из Project.h):
+//! Studio сравнивает её с plane.json и просит пересобрать, если менялся.
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
@@ -49,7 +54,7 @@ impl Vehicle {
             Vehicle::Plane => PLANE_PORT,
         }
     }
-    /// «Флеш» симулятора: у самолёта — свой, калибровки коптера ему чужие.
+    /// «Флеш» симулятора без ангара: у самолёта — свой, калибровки коптера ему чужие.
     fn eeprom(self) -> &'static str {
         match self {
             Vehicle::Copter => "eeprom.bin",
@@ -58,8 +63,24 @@ impl Vehicle {
     }
 }
 
+/// id борта ангара годится в имя файла (как у firmware::prepare); иначе — без борта.
+fn craft_id(craft: Option<&str>) -> Option<&str> {
+    craft.filter(|c| !c.is_empty() && c.len() <= 64 && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'))
+}
+
+/// Файл «флеша»: у борта ангара — свой по id, без борта — общий для вида.
+fn eeprom_name(vehicle: Vehicle, craft: Option<&str>) -> String {
+    match craft_id(craft) {
+        Some(id) => format!("{id}.bin"),
+        None => vehicle.eeprom().to_string(),
+    }
+}
+
+/// Что запущено: вид и борт (другой борт — перезапуск со своим «флешем»).
+type Running = (Vehicle, Option<String>);
+
 #[derive(Default)]
-pub struct SitlState(Mutex<Option<Child>>, Mutex<Option<Vehicle>>);
+pub struct SitlState(Mutex<Option<Child>>, Mutex<Option<Running>>);
 
 #[derive(Serialize)]
 pub struct SitlStatus {
@@ -67,6 +88,18 @@ pub struct SitlStatus {
     pub exe: Option<String>,
     pub running: bool,
     pub port: String,
+    /// Хэш конфигурации, с которой собран exe (метка сборки); нет метки — None.
+    pub config: Option<String>,
+}
+
+const BUILT_MARK: &str = "openplane-config.txt";
+
+/// OP_CONFIG_HASH из include/config/Project.h копии (пишет opconfig apply).
+fn project_hash(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join("include").join("config").join("Project.h")).ok()?;
+    let line = text.lines().find(|l| l.starts_with("#define OP_CONFIG_HASH "))?;
+    let value = line["#define OP_CONFIG_HASH ".len()..].trim();
+    Some(value.trim_matches('"').to_string()).filter(|v| !v.is_empty())
 }
 
 pub fn port_name(vehicle: Vehicle) -> String {
@@ -99,17 +132,25 @@ impl SitlState {
 
     pub fn status(&self, dir: &Path, vehicle: Vehicle) -> SitlStatus {
         let exe = exe_path(dir, vehicle);
+        let built = exe.is_file();
+        let config = built
+            .then(|| exe.with_file_name(BUILT_MARK))
+            .and_then(|m| std::fs::read_to_string(m).ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
         SitlStatus {
-            exe: exe.is_file().then(|| exe.to_string_lossy().into_owned()),
+            exe: built.then(|| exe.to_string_lossy().into_owned()),
             running: self.running(),
             port: port_name(vehicle),
+            config,
         }
     }
 
-    pub fn start(&self, dir: &Path, vehicle: Vehicle) -> Res<String> {
+    pub fn start(&self, dir: &Path, vehicle: Vehicle, craft: Option<&str>) -> Res<String> {
+        let want: Running = (vehicle, craft_id(craft).map(str::to_string));
         // запущен другой борт — остановить: симулятор один
         if self.running() {
-            if *self.1.lock().map_err(|_| "симулятор: блокировка")? == Some(vehicle) {
+            if self.1.lock().map_err(|_| "симулятор: блокировка")?.as_ref() == Some(&want) {
                 return Ok(port_name(vehicle));
             }
             self.stop();
@@ -128,7 +169,7 @@ impl SitlState {
         with_mingw(&mut cmd);
         let child = cmd
             .args(["--port", &vehicle.port().to_string(), "--eeprom"])
-            .arg(data.join(vehicle.eeprom()))
+            .arg(data.join(eeprom_name(vehicle, craft)))
             .current_dir(&data)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -136,7 +177,7 @@ impl SitlState {
             .spawn()
             .map_err(|e| format!("{}: {e}", exe.display()))?;
         *self.0.lock().map_err(|_| "симулятор: блокировка")? = Some(child);
-        *self.1.lock().map_err(|_| "симулятор: блокировка")? = Some(vehicle);
+        *self.1.lock().map_err(|_| "симулятор: блокировка")? = Some(want);
         Ok(port_name(vehicle))
     }
 
@@ -151,9 +192,9 @@ impl SitlState {
     }
 
     /// Стереть настройки симулятора этого борта (как новая плата).
-    pub fn reset_settings(&self, vehicle: Vehicle) -> Res<()> {
+    pub fn reset_settings(&self, vehicle: Vehicle, craft: Option<&str>) -> Res<()> {
         self.stop();
-        let f = data_dir().join(vehicle.eeprom());
+        let f = data_dir().join(eeprom_name(vehicle, craft));
         if f.is_file() {
             std::fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
         }
@@ -167,7 +208,14 @@ pub fn build(app: &AppHandle, dir: &Path, vehicle: Vehicle) -> Res<(bool, String
     let mut cmd = command(crate::firmware::pio()?);
     cmd.args(["run", "-e", vehicle.env(), "-d"]).arg(dir);
     with_mingw(&mut cmd);
+    let exe = exe_path(dir, vehicle);
+    let _ = std::fs::remove_file(exe.with_file_name(BUILT_MARK));
     let (code, tail) = run_streaming(app, "build", cmd)?;
+    if code == 0 {
+        if let Some(hash) = project_hash(dir) {
+            let _ = std::fs::write(exe.with_file_name(BUILT_MARK), hash);
+        }
+    }
     Ok((code == 0, tail))
 }
 
@@ -206,5 +254,26 @@ mod tests {
         }
         assert_ne!(Vehicle::Plane.eeprom(), Vehicle::Copter.eeprom());
         assert!(exe_path(Path::new("x"), plane).to_string_lossy().contains("sitl-plane"));
+    }
+
+    #[test]
+    fn each_hangar_craft_has_own_flash() {
+        assert_eq!(eeprom_name(Vehicle::Plane, Some("astro-1")), "astro-1.bin");
+        assert_ne!(eeprom_name(Vehicle::Plane, Some("a")), eeprom_name(Vehicle::Plane, Some("b")));
+        // без борта и с плохим id — общий файл вида, как было
+        assert_eq!(eeprom_name(Vehicle::Plane, None), "eeprom-plane.bin");
+        assert_eq!(eeprom_name(Vehicle::Copter, Some("")), "eeprom.bin");
+        assert_eq!(eeprom_name(Vehicle::Plane, Some("../x")), "eeprom-plane.bin");
+    }
+
+    #[test]
+    fn project_hash_reads_opconfig_header() {
+        let dir = std::env::temp_dir().join(format!("op-sitl-hash-{}", std::process::id()));
+        let inc = dir.join("include").join("config");
+        std::fs::create_dir_all(&inc).unwrap();
+        assert_eq!(project_hash(&dir), None);
+        std::fs::write(inc.join("Project.h"), "#pragma once\n#define OP_BOARD_ENV \"x\"\n#define OP_CONFIG_HASH \"ab12cd\"\n").unwrap();
+        assert_eq!(project_hash(&dir).as_deref(), Some("ab12cd"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

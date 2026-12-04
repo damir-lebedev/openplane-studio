@@ -418,6 +418,8 @@ export interface SitlStatus {
   exe: string | null;
   running: boolean;
   port: string;
+  /** хэш конфигурации, с которой собран симулятор (метка сборки); нет — null */
+  config: string | null;
 }
 
 /** Порт симулятора ("tcp:127.0.0.1:5761"), а не COM. */
@@ -538,10 +540,11 @@ export const api = {
   /** Симулятор (SITL) борта vehicle в копии исходников dir: собран ли, запущен ли. */
   sitlStatus: (dir: string, vehicle: SimVehicle = "copter") => invoke<SitlStatus>("sitl_status", { dir, vehicle }),
   /** Запустить; имя порта — для linkStart. Запущен другой борт — он останавливается. */
-  sitlStart: (dir: string, vehicle: SimVehicle = "copter") => invoke<string>("sitl_start", { dir, vehicle }),
+  sitlStart: (dir: string, vehicle: SimVehicle = "copter", craft: string | null = null) =>
+    invoke<string>("sitl_start", { dir, vehicle, craft }),
   sitlStop: () => invoke<void>("sitl_stop"),
-  /** Стереть настройки симулятора этого борта (останавливает его). */
-  sitlReset: (vehicle: SimVehicle = "copter") => invoke<void>("sitl_reset", { vehicle }),
+  /** Стереть настройки симулятора этого борта (craft — id из ангара; останавливает его). */
+  sitlReset: (vehicle: SimVehicle = "copter", craft: string | null = null) => invoke<void>("sitl_reset", { vehicle, craft }),
   /** pio run -e sitl (самолёт — sitl-plane); строки — task-log с task = "build". */
   sitlBuild: (dir: string, vehicle: SimVehicle = "copter") => invoke<boolean>("sitl_build", { dir, vehicle }),
 };

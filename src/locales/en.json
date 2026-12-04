@@ -3463,7 +3463,6 @@
   "полёт записан Studio по телеметрии, без чёрного ящика": "flight recorded by Studio from telemetry, without a black box",
   "Бросок": "Launch",
   "Бросок с руки (L)": "Hand launch (L)",
-  "В ангаре нет самолёта — настройки прошивки по умолчанию.": "No plane in the hangar — default firmware settings.",
   "Включить пульт": "Radio on",
   "Воздушная": "Airspeed",
   "Выключить пульт": "Radio off",
@@ -3540,5 +3539,9 @@
   "Авария: жёсткое касание, {v} м/с вниз": "Crash: hard touchdown, {v} m/s down",
   "Авария: крыло в землю (крен {deg}°)": "Crash: wing hit the ground (bank {deg}°)",
   "Авария: носом в землю (тангаж −{deg}°)": "Crash: nose into the ground (pitch −{deg}°)",
-  "На полосу (R)": "Back to runway (R)"
+  "На полосу (R)": "Back to runway (R)",
+  "Без ангара — настройки по умолчанию": "No hangar — default settings",
+  "Без ангара — настройки прошивки по умолчанию.": "No hangar — default firmware settings.",
+  "Коптер «{name}»: свои настройки симулятора; масса, винт и мотор — настройкой copter_build в консоли.": "Copter “{name}”: its own simulator settings; mass, prop and motor — via copter_build in the console.",
+  "Пересоберите: настройки самолёта менялись после сборки симулятора.": "Rebuild: the plane's settings changed after the simulator was built."
 }
